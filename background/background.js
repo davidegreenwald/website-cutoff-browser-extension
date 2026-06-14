@@ -3,7 +3,7 @@
 
 import { loadSettings, onSettingsChanged } from './settings.js';
 import { resolveTrackedDomain, isExtensionUrl } from './domain-match.js';
-import { todayCount, recordVisit, pruneOldDays, RETENTION_DAYS } from './visit-log.js';
+import { todayCount, recordVisit, pruneOldDays, RETENTION_DAYS, todayKey } from './visit-log.js';
 import { getTabDomain, setTabDomain, clearTabDomain, backfillTabState } from './tab-state.js';
 import * as timeTracker from './time-tracker.js';
 import { pruneOldDays as pruneTimeLog } from './time-log.js';
@@ -132,12 +132,19 @@ browser.alarms.onAlarm.addListener((a) => {
 // ──────────────────────────────────────────────────────────────────────
 browser.runtime.onMessage.addListener(async (msg) => {
   if (msg && msg.type === 'getSnapshot') {
-    const snapshot = { sites: [], showDashboard: _settings.showDashboard };
+    const snapshot = {
+      sites: [],
+      showDashboard: _settings.showDashboard,
+      trackTime: _settings.trackTime,
+    };
+    const { timeLog = {} } = await browser.storage.local.get('timeLog');
+    const tk = todayKey();
     for (const s of _settings.sites) {
       snapshot.sites.push({
         domain: s.domain,
         limit: s.limit,
         count: await todayCount(s.domain),
+        seconds: Math.floor(((timeLog[s.domain] || {})[tk] || 0) / 1000),
       });
     }
     return snapshot;

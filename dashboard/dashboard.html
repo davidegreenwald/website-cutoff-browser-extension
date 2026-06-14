@@ -42,10 +42,16 @@
 
       <section>
         <h2>Daily trend</h2>
-        <label class="trend-pick">
-          <span>Show</span>
-          <select id="trend-domain"></select>
-        </label>
+        <div class="trend-controls">
+          <label class="trend-pick">
+            <span>Show</span>
+            <select id="trend-domain"></select>
+          </label>
+          <div class="metric" role="group" aria-label="Trend metric">
+            <button type="button" class="metric-btn" data-metric="visits">Visits</button>
+            <button type="button" class="metric-btn" data-metric="time">Active time</button>
+          </div>
+        </div>
         <div id="chart-trend" class="chart-wrap"></div>
       </section>
 

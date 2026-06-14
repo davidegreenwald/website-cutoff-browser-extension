@@ -3,40 +3,39 @@
 // Model: a single "current active session" { domain, startMs } persisted in
 // storage.session (survives event-page suspension; cleared on browser restart,
 // same lifetime as tab-state). Time accrues for a tracked domain only while ALL
-// hold: that domain is the active tab, its window is the focused window, and the
-// OS idle state is "active". On any state change we recompute and, when a session
-// ends or checkpoints, credit the elapsed milliseconds to the time log.
+// hold: that domain is the active tab, its window is focused, and the OS idle
+// state is "active". On any state change we recompute and, when a session ends
+// or checkpoints, credit the elapsed milliseconds to the time log.
 //
-// Robustness decisions (see plan):
-//  - SINGLE LOCK: every session mutation funnels through _withSessionLock (one
-//    shared chain) so the WINDOW_ID_NONE→id focus double-fire can't interleave.
-//  - LIVE RE-HYDRATION: recompute() always re-queries idle + focus + active tab
-//    from the API — it never trusts module state across an event-page wake.
-//  - START/STOP ASYMMETRY: an ambiguous read (active tab URL momentarily empty
-//    mid-load) returns UNKNOWN and leaves an open session alone; only a definite
-//    "not active" tears it down.
-//  - IDLE TRIM: when idle/locked fires, the user actually stopped ~detection
-//    interval ago, so we credit only up to (now − interval).
-//  - SEGMENT CAP: a single credit is capped (sleep/crash can't bank hours).
-//  - This module NEVER touches visitLog or tabState — it is isolated from the
-//    block/count state machine. The only thing it writes is timeLog (via addTime).
+// Robustness (see plan + reviews):
+//  - SINGLE LOCK: every session mutation funnels through _withSessionLock.
+//  - LIVE STATE: _activeTrackedDomain re-queries idle + focus + active tab every
+//    call; the pure decision lives in time-util.decideActiveDomain (unit-tested).
+//  - GAP-AWARE CREDIT: time-util.creditableInterval discards any span longer than
+//    one heartbeat cycle (system sleep / suspension) so resume can't bank phantom
+//    time; sub-2s slivers are dropped too.
+//  - IDLE TRIM: idle/locked credits only up to (now − detection interval).
+//  - TOGGLE-AWARE HEARTBEAT: the 1-minute checkpoint alarm exists only while
+//    trackTime is on (created/cleared idempotently), so a disabled feature never
+//    wakes the event page on a timer.
+//  - ISOLATION: never touches visitLog or tabState; sole writer of timeLog.
 //
 // Listeners are registered synchronously at module load so they re-bind whenever
 // the event page restarts (MV3 requirement). They read the injected settings
 // getter lazily, so registration does not depend on init order.
 
-import { resolveTrackedDomain } from './domain-match.js';
-import { splitAcrossDays } from './time-util.js';
+import { splitAcrossDays, decideActiveDomain, creditableInterval, UNKNOWN } from './time-util.js';
 import { addTime } from './time-log.js';
 
-const IDLE_INTERVAL_SEC = 15;            // idle detection threshold (min allowed)
+const IDLE_INTERVAL_SEC = 15;                       // idle detection threshold (min allowed)
 const IDLE_INTERVAL_MS = IDLE_INTERVAL_SEC * 1000;
+const HEARTBEAT_MS = 60 * 1000;                     // checkpoint cadence (alarms floor at 1 min)
 const HEARTBEAT_ALARM = 'time-heartbeat';
-const FOCUS_DEBOUNCE_MS = 250;           // collapse the NONE→id focus double-fire
-const MIN_SEGMENT_MS = 2000;             // discard sub-2s slivers (double-fire backstop)
-const MAX_SEGMENT_MS = 120000;           // cap one credit (sleep/crash can't bank hours)
-
-const UNKNOWN = Symbol('unknown');       // ambiguous active-tab read — keep session as-is
+const FOCUS_DEBOUNCE_MS = 250;                      // collapse the NONE→id focus double-fire
+const MIN_SEGMENT_MS = 2000;                        // discard sub-2s slivers
+// A span longer than one heartbeat cycle (+ idle slack) means the page was
+// suspended without an idle signal → unverifiable, credited as nothing.
+const MAX_VERIFIED_MS = HEARTBEAT_MS + IDLE_INTERVAL_MS;
 
 let _getSettings = () => ({ sites: [], trackTime: false });
 
@@ -44,58 +43,65 @@ let _getSettings = () => ({ sites: [], trackTime: false });
 export function initTimeTracker(getSettings) {
   _getSettings = getSettings;
   browser.idle.setDetectionInterval(IDLE_INTERVAL_SEC);
-  _ensureHeartbeat();
-}
-
-// Create the heartbeat alarm ONLY if it doesn't already exist. initTimeTracker
-// re-runs on every event-page wake; calling alarms.create() unconditionally each
-// time would reset the alarm's next-fire to +1min, so a steady drip of non-alarm
-// wakes (focus/tab events) could defer the heartbeat indefinitely and starve the
-// only checkpoint for a long same-domain session. Idempotent create keeps the
-// 1-minute cadence stable across wakes. (Alarms persist across event-page
-// suspension but are cleared on browser restart, where this re-creates it.)
-async function _ensureHeartbeat() {
-  try {
-    const existing = await browser.alarms.get(HEARTBEAT_ALARM);
-    if (!existing) await browser.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
-  } catch { /* alarms unavailable — non-fatal; transitions still credit on stop */ }
+  _syncHeartbeat();
 }
 
 // Re-evaluate from live state (used at startup and after a settings change).
+// Also reconciles the heartbeat alarm with the current trackTime flag.
 export function recomputeLocked() {
+  _syncHeartbeat();
   return _withSessionLock(_recompute);
 }
 
 // Startup: storage.session is empty after a restart, so this just opens a
 // session if the user is currently active on a tracked domain.
 export async function startup() {
+  _syncHeartbeat();
   await _withSessionLock(_recompute);
+}
+
+// Create the heartbeat alarm only while trackTime is on, and only if missing
+// (initTimeTracker re-runs on every event-page wake; an unconditional create
+// would reset the alarm's next-fire and could starve the checkpoint). Clearing
+// it when the feature is off stops the once-a-minute wake of the event page.
+async function _syncHeartbeat() {
+  try {
+    const on = _getSettings().trackTime !== false;
+    const existing = await browser.alarms.get(HEARTBEAT_ALARM);
+    if (on && !existing) await browser.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
+    else if (!on && existing) await browser.alarms.clear(HEARTBEAT_ALARM);
+  } catch { /* alarms unavailable — non-fatal; transitions still credit on stop */ }
 }
 
 // ── Active-domain resolution (fully live; never trusts stale state) ───────
 async function _activeTrackedDomain() {
   const s = _getSettings();
-  if (!s.trackTime) return null;                 // feature off → no accrual
+  if (s.trackTime === false) return null;            // cheap gate — skip API work
   const [idleState, lastWin] = await Promise.all([
     browser.idle.queryState(IDLE_INTERVAL_SEC),
     browser.windows.getLastFocused().catch(() => null),
   ]);
-  if (idleState !== 'active') return null;        // idle/locked → not active
-  if (!lastWin || !lastWin.focused || lastWin.id < 0) return null; // browser blurred
-  const [tab] = await browser.tabs.query({ active: true, windowId: lastWin.id });
-  if (!tab) return null;
-  if (!tab.url || tab.url === 'about:blank') return UNKNOWN; // mid-load — don't tear down
-  return resolveTrackedDomain(tab.url, s.sites); // tracked domain, or null if left
+  const windowFocused = !!(lastWin && lastWin.focused);
+  const windowId = lastWin ? lastWin.id : browser.windows.WINDOW_ID_NONE;
+  let activeTabUrl = null;
+  if (idleState === 'active' && windowFocused && windowId >= 0) {
+    const [tab] = await browser.tabs.query({ active: true, windowId });
+    activeTabUrl = tab ? (tab.url ?? '') : null;
+  }
+  return decideActiveDomain({
+    trackTime: s.trackTime, idleState, windowFocused, windowId,
+    windowIdNone: browser.windows.WINDOW_ID_NONE, activeTabUrl, sites: s.sites,
+  });
 }
 
 // ── Session state machine (call only inside _withSessionLock) ─────────────
 async function _recompute() {
   const want = await _activeTrackedDomain();
-  if (want === UNKNOWN) return;                   // ambiguous → leave session as-is
+  if (want === UNKNOWN) return;                       // ambiguous → leave session as-is
   const { activeSession = null } = await browser.storage.session.get('activeSession');
   const have = activeSession ? activeSession.domain : null;
-  if (want === have) return;                       // no change (incl. both null)
-  const now = Date.now();                          // one clock read: credit-end == new start
+  if (want === have) return;                          // no change (incl. both null)
+  const now = Date.now();                             // one clock read: credit-end == new start
   if (have !== null) await _credit(activeSession, now);
   await browser.storage.session.set({
     activeSession: want !== null ? { domain: want, startMs: now } : null,
@@ -110,13 +116,14 @@ async function _stopAsOf(asOfMs) {
   await browser.storage.session.set({ activeSession: null });
 }
 
-// Write elapsed [startMs, nowMs) to the time log, split across local days and
-// capped against runaway durations. Sub-MIN slivers are discarded.
+// Write the creditable slice of [startMs, nowMs) to the time log, split across
+// local days. Gap/sliver filtering lives in the pure creditableInterval.
 async function _credit(session, nowMs) {
-  let start = session.startMs;
-  if (nowMs - start > MAX_SEGMENT_MS) start = nowMs - MAX_SEGMENT_MS;
-  if (nowMs - start < MIN_SEGMENT_MS) return;
-  for (const [dayKey, ms] of splitAcrossDays(start, nowMs)) {
+  const iv = creditableInterval(session.startMs, nowMs, {
+    maxVerifiedMs: MAX_VERIFIED_MS, minSegmentMs: MIN_SEGMENT_MS,
+  });
+  if (!iv) return;
+  for (const [dayKey, ms] of splitAcrossDays(iv.start, iv.end)) {
     if (ms > 0) await addTime(session.domain, ms, dayKey);
   }
 }
@@ -140,8 +147,8 @@ browser.tabs.onActivated.addListener(() => _withSessionLock(_recompute));
 
 browser.tabs.onRemoved.addListener(() => _withSessionLock(_recompute));
 
-// Filter at registration to URL changes only — avoids waking the event page for
-// every title/favicon/status change on every tab.
+// Filter to URL changes only — avoids waking the event page for every
+// title/favicon/status change on every tab.
 browser.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
   if (changeInfo.url && tab && tab.active) _withSessionLock(_recompute);
 }, { properties: ['url'] });
@@ -158,7 +165,7 @@ browser.windows.onFocusChanged.addListener(() => {
 
 browser.idle.onStateChanged.addListener((newState) => {
   if (newState === 'active') {
-    _withSessionLock(_recompute);                 // user returned → maybe reopen
+    _withSessionLock(_recompute);                    // user returned → maybe reopen
   } else {
     // Idle/locked fires after the detection threshold of no input, so the active
     // period really ended ~IDLE_INTERVAL_MS ago — trim that off the credit.

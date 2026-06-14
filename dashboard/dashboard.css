@@ -98,9 +98,16 @@ section {
 .chart-cell { fill: var(--chart-bar); }
 .empty-chart { color: var(--muted); font-style: italic; margin: 4px 0; }
 
-/* Trend domain picker */
-.trend-pick { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+/* Trend controls */
+.trend-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 12px; }
+.trend-pick { display: inline-flex; align-items: center; gap: 8px; }
 .trend-pick span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.metric { display: inline-flex; gap: 4px; border: 1px solid var(--border); border-radius: 8px; padding: 3px; background: var(--card); }
+.metric-btn { font: inherit; background: transparent; color: var(--muted); border: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+.metric-btn:hover { background: var(--hover); }
+.metric-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.metric-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.metric-btn:disabled:hover { background: transparent; }
 select {
   font: inherit; background: var(--bg); border: 1px solid var(--border);
   color: var(--fg); padding: 5px 8px; border-radius: 6px;
