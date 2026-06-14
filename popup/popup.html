@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Visit Limiter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Visit Limiter</h1>
+    <button id="open-options" type="button" title="Open options">⚙</button>
+  </header>
+  <section id="active-site" hidden>
+    <p class="label">Current tab</p>
+    <p class="big" id="active-count"></p>
+    <p class="domain" id="active-domain"></p>
+  </section>
+  <section id="all-sites">
+    <p class="label">All tracked sites</p>
+    <ul id="sites-list">
+      <li class="empty">No sites yet.</li>
+    </ul>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>

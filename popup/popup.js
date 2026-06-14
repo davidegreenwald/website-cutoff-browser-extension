@@ -1,0 +1,57 @@
+// popup.js — at-a-glance counts. Asks background for a snapshot
+// (so we always read fresh, normalized state).
+
+async function init() {
+  document.getElementById('open-options').addEventListener('click', () => {
+    browser.runtime.openOptionsPage();
+    window.close();
+  });
+
+  const [snapshot, tabs] = await Promise.all([
+    browser.runtime.sendMessage({ type: 'getSnapshot' }).catch(() => ({ sites: [] })),
+    browser.tabs.query({ active: true, currentWindow: true }),
+  ]);
+
+  const activeTab = tabs[0];
+  const activeHost = (() => {
+    if (!activeTab || !activeTab.url) return null;
+    try { return new URL(activeTab.url).hostname.toLowerCase(); } catch { return null; }
+  })();
+
+  // Find the tracked-domain entry matching the active tab, if any.
+  const activeSite = activeHost
+    ? snapshot.sites.find(s => activeHost === s.domain || activeHost.endsWith('.' + s.domain))
+    : null;
+
+  if (activeSite) {
+    document.getElementById('active-site').hidden = false;
+    document.getElementById('active-domain').textContent = activeSite.domain;
+    const countEl = document.getElementById('active-count');
+    countEl.textContent = `${activeSite.count} / ${activeSite.limit}`;
+    if (activeSite.count >= activeSite.limit) countEl.classList.add('at-limit');
+  }
+
+  const list = document.getElementById('sites-list');
+  list.replaceChildren();
+  if (snapshot.sites.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'No sites yet — open options to add one.';
+    list.appendChild(li);
+    return;
+  }
+  for (const s of snapshot.sites) {
+    const li = document.createElement('li');
+    const d = document.createElement('span');
+    d.className = 'd';
+    d.textContent = s.domain;
+    const c = document.createElement('span');
+    c.className = 'c' + (s.count >= s.limit ? ' at-limit' : '');
+    c.textContent = `${s.count} / ${s.limit}`;
+    li.appendChild(d);
+    li.appendChild(c);
+    list.appendChild(li);
+  }
+}
+
+init();

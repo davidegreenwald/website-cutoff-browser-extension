@@ -1,0 +1,129 @@
+// background.js — listener registration and orchestration.
+// Single entry point loaded as an ES module (manifest.background.type === "module").
+
+import { loadSettings, onSettingsChanged } from './settings.js';
+import { resolveTrackedDomain, isExtensionUrl } from './domain-match.js';
+import { todayCount, recordVisit, pruneOldDays } from './visit-log.js';
+import { getTabDomain, setTabDomain, clearTabDomain, backfillTabState } from './tab-state.js';
+
+// In-memory settings cache. The two hot listeners read this every navigation;
+// reading from storage.local on every request would be wasteful and async-heavy.
+let _settings = { sites: [] };
+
+(async function init() {
+  _settings = await loadSettings();
+  onSettingsChanged(s => { _settings = s; });
+})();
+
+// ──────────────────────────────────────────────────────────────────────
+// Listener 1: webRequest.onBeforeRequest — BLOCKING, read-only.
+// Decides whether to redirect to the blocked page based on current state.
+// Never mutates the visit log or tab state.
+// ──────────────────────────────────────────────────────────────────────
+browser.webRequest.onBeforeRequest.addListener(
+  async (details) => {
+    if (details.tabId < 0) return;                 // No tab (e.g. background fetch)
+    if (isExtensionUrl(details.url)) return;       // Never block our own pages
+    if (!_settings.sites.length) return;
+
+    const newDomain = resolveTrackedDomain(details.url, _settings.sites);
+    if (!newDomain) return;
+
+    const currentDomain = await getTabDomain(details.tabId);
+    if (currentDomain === newDomain) return;       // Refresh / in-site link — never block
+
+    const site = _settings.sites.find(s => s.domain === newDomain);
+    const limit = site ? site.limit : Infinity;
+    const count = await todayCount(newDomain);
+
+    if (count >= limit) {
+      const redirectUrl = browser.runtime.getURL('blocked/blocked.html')
+        + `?domain=${encodeURIComponent(newDomain)}`
+        + `&count=${count}`
+        + `&limit=${limit}`;
+      return { redirectUrl };
+    }
+    // else allow — counting happens in onCommitted below.
+  },
+  { urls: ['<all_urls>'], types: ['main_frame'] },
+  ['blocking']
+);
+
+// ──────────────────────────────────────────────────────────────────────
+// Listener 2: webNavigation.onCommitted — RECORD, sole writer.
+// Increments the visit log when a tab transitions INTO a tracked domain.
+// Updates the per-tab "current domain" state.
+// ──────────────────────────────────────────────────────────────────────
+browser.webNavigation.onCommitted.addListener(
+  async (details) => {
+    if (details.frameId !== 0) return;             // top-frame only
+    if (isExtensionUrl(details.url)) return;
+
+    const newDomain = resolveTrackedDomain(details.url, _settings.sites);
+    const currentDomain = await getTabDomain(details.tabId);
+
+    if (newDomain && newDomain !== currentDomain) {
+      // New visit transition.
+      await recordVisit(newDomain, new Date().toISOString());
+      await setTabDomain(details.tabId, newDomain);
+    } else if (!newDomain && currentDomain) {
+      // Tab left the tracked domain.
+      await clearTabDomain(details.tabId);
+    }
+    // newDomain === currentDomain (refresh / intra-site) → no-op.
+  },
+  { url: [{ schemes: ['http', 'https'] }] }
+);
+
+// ──────────────────────────────────────────────────────────────────────
+// Listener 3: tabs.onRemoved — clean tab state.
+// ──────────────────────────────────────────────────────────────────────
+browser.tabs.onRemoved.addListener((tabId) => clearTabDomain(tabId));
+
+// ──────────────────────────────────────────────────────────────────────
+// Startup backfill — rebuild tabState from currently open tabs so that
+// existing tabs (carried across browser restart, or open at install time)
+// don't trigger phantom visits on their next refresh / interaction.
+// ──────────────────────────────────────────────────────────────────────
+async function startupBackfill() {
+  _settings = await loadSettings();
+  const tabs = await browser.tabs.query({});
+  await backfillTabState(tabs, _settings.sites);
+  await pruneOldDays();
+}
+browser.runtime.onStartup.addListener(startupBackfill);
+browser.runtime.onInstalled.addListener(startupBackfill);
+
+// ──────────────────────────────────────────────────────────────────────
+// Daily midnight prune. Correctness never depends on this firing
+// (todayCount filters lazily), but it keeps storage.local from growing.
+// ──────────────────────────────────────────────────────────────────────
+function nextMidnightMs() {
+  const d = new Date();
+  d.setHours(24, 0, 5, 0);  // 5s past midnight to dodge clock-skew edges
+  return d.getTime();
+}
+browser.alarms.create('midnight-prune', {
+  when: nextMidnightMs(),
+  periodInMinutes: 24 * 60,
+});
+browser.alarms.onAlarm.addListener((a) => {
+  if (a.name === 'midnight-prune') pruneOldDays();
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// Message handler for popup.js — provides on-demand state snapshots.
+// ──────────────────────────────────────────────────────────────────────
+browser.runtime.onMessage.addListener(async (msg) => {
+  if (msg && msg.type === 'getSnapshot') {
+    const snapshot = { sites: [] };
+    for (const s of _settings.sites) {
+      snapshot.sites.push({
+        domain: s.domain,
+        limit: s.limit,
+        count: await todayCount(s.domain),
+      });
+    }
+    return snapshot;
+  }
+});

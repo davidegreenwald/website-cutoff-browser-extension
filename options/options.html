@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Visit Limiter — Options</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Visit Limiter</h1>
+      <p class="lede">Add domains you want to limit, and set how many times you can visit each one per day. Visits reset at local midnight.</p>
+    </header>
+
+    <section>
+      <h2>Tracked sites</h2>
+      <table id="sites">
+        <thead>
+          <tr>
+            <th class="col-domain">Domain</th>
+            <th class="col-limit">Daily limit</th>
+            <th class="col-count">Today</th>
+            <th class="col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="sites-body">
+          <!-- rendered by options.js -->
+        </tbody>
+      </table>
+      <p id="empty" class="empty" hidden>No sites yet. Add one below.</p>
+    </section>
+
+    <section>
+      <h2>Add a site</h2>
+      <form id="add-site" autocomplete="off">
+        <label>
+          <span>Domain</span>
+          <input name="domain" type="text" placeholder="reddit.com" required pattern="[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}">
+        </label>
+        <label>
+          <span>Daily limit</span>
+          <input name="limit" type="number" min="1" max="999" value="3" required>
+        </label>
+        <button type="submit">Add</button>
+      </form>
+      <p id="error" class="error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <section class="danger">
+      <h2>Danger zone</h2>
+      <button id="clear-today" type="button">Clear today's counts</button>
+      <p class="hint">Resets all counters to zero for today, but keeps your site list.</p>
+    </section>
+
+    <p id="status" class="status" aria-live="polite"></p>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>
