@@ -17,6 +17,7 @@ let visitLog = {};
 let timeLog = {};
 let range = 7;
 let trendDomain = ALL;
+let trendMetric = 'visits'; // 'visits' | 'time'
 
 // ── Elements ─────────────────────────────────────────────────────────
 const emptyEl = document.getElementById('empty');
@@ -30,6 +31,7 @@ const chartHours = document.getElementById('chart-hours');
 const trendSelect = document.getElementById('trend-domain');
 const statusEl = document.getElementById('status');
 const rangeBtns = [...document.querySelectorAll('.range-btn')];
+const metricBtns = [...document.querySelectorAll('.metric-btn')];
 
 // ── Formatting helpers ───────────────────────────────────────────────
 function fmtDuration(seconds) {
@@ -122,7 +124,8 @@ function renderCards() {
 
 function renderVisitsChart() {
   const rows = summaryByDomain(visitLog, timeLog, settings.sites, range)
-    .map(r => ({ label: r.domain, value: r.visits, text: String(r.visits) }));
+    .map(r => ({ label: r.domain, value: r.visits, text: String(r.visits) }))
+    .sort((a, b) => b.value - a.value);            // most-visited first
   const max = Math.max(1, ...rows.map(r => r.value));
   const isEmpty = rows.every(r => r.value === 0);
   const chart = renderBarChart(rows, max, {
@@ -139,7 +142,8 @@ function renderTimeChart() {
   }
   timeDisabled.hidden = true;
   const rows = summaryByDomain(visitLog, timeLog, settings.sites, range)
-    .map(r => ({ label: r.domain, value: r.seconds, text: fmtDuration(r.seconds) }));
+    .map(r => ({ label: r.domain, value: r.seconds, text: fmtDuration(r.seconds) }))
+    .sort((a, b) => b.value - a.value);            // most-time first
   const max = Math.max(1, ...rows.map(r => r.value));
   const isEmpty = rows.every(r => r.value === 0);
   const chart = renderBarChart(rows, max, {
@@ -148,17 +152,30 @@ function renderTimeChart() {
   setChart(chartTime, chart, isEmpty, 'No active time recorded in this range yet.');
 }
 
+function renderTrendControls() {
+  // The time metric is only meaningful when time tracking is on.
+  if (!settings.trackTime && trendMetric === 'time') trendMetric = 'visits';
+  for (const btn of metricBtns) {
+    const m = btn.dataset.metric;
+    btn.setAttribute('aria-pressed', String(m === trendMetric));
+    btn.disabled = m === 'time' && !settings.trackTime;
+  }
+}
+
 function renderTrendChart() {
   const series = trendDomain === ALL
     ? dailySeriesOverall(visitLog, timeLog, settings.sites, range)
     : dailySeriesForDomain(visitLog, timeLog, trendDomain, range);
-  const data = series.map(d => ({ date: fmtDate(d.date), value: d.visits }));
+  const useTime = trendMetric === 'time';
+  const data = series.map(d => ({ date: fmtDate(d.date), value: useTime ? d.seconds : d.visits }));
   const isEmpty = data.every(d => d.value === 0);
-  const label = trendDomain === ALL ? 'all sites' : trendDomain;
+  const who = trendDomain === ALL ? 'all sites' : trendDomain;
   const chart = renderLineChart(data, {
-    title: `Daily visits — ${label}`, valueHeader: 'Visits',
+    title: `Daily ${useTime ? 'active time' : 'visits'} — ${who}`,
+    valueHeader: useTime ? 'Active time' : 'Visits',
+    format: useTime ? fmtDuration : undefined,
   });
-  setChart(chartTrend, chart, isEmpty, 'No visits in this range yet.');
+  setChart(chartTrend, chart, isEmpty, `No ${useTime ? 'active time' : 'visits'} in this range yet.`);
 }
 
 function renderHoursChart() {
@@ -189,6 +206,7 @@ function render() {
 
   renderRange();
   populateTrendDomains();
+  renderTrendControls();
   renderCards();
   renderVisitsChart();
   renderTimeChart();
@@ -208,6 +226,15 @@ trendSelect.addEventListener('change', () => {
   trendDomain = trendSelect.value;
   renderTrendChart();
 });
+
+for (const btn of metricBtns) {
+  btn.addEventListener('click', () => {
+    if (btn.disabled) return;
+    trendMetric = btn.dataset.metric;
+    renderTrendControls();
+    renderTrendChart();
+  });
+}
 
 document.getElementById('open-options').addEventListener('click', () => browser.runtime.openOptionsPage());
 document.getElementById('empty-options').addEventListener('click', () => browser.runtime.openOptionsPage());

@@ -1,6 +1,15 @@
 // popup.js — at-a-glance counts. Asks background for a snapshot
 // (so we always read fresh, normalized state).
 
+function fmtDuration(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}
+
 async function init() {
   document.getElementById('open-options').addEventListener('click', () => {
     browser.runtime.openOptionsPage();
@@ -14,7 +23,7 @@ async function init() {
   });
 
   const [snapshot, tabs] = await Promise.all([
-    browser.runtime.sendMessage({ type: 'getSnapshot' }).catch(() => ({ sites: [], showDashboard: true })),
+    browser.runtime.sendMessage({ type: 'getSnapshot' }).catch(() => ({ sites: [], showDashboard: true, trackTime: true })),
     browser.tabs.query({ active: true, currentWindow: true }),
   ]);
 
@@ -38,6 +47,13 @@ async function init() {
     const countEl = document.getElementById('active-count');
     countEl.textContent = `${activeSite.count} / ${activeSite.limit}`;
     if (activeSite.count >= activeSite.limit) countEl.classList.add('at-limit');
+
+    // Today's active time for this site (when time tracking is enabled).
+    if (snapshot.trackTime !== false && typeof activeSite.seconds === 'number') {
+      const timeEl = document.getElementById('active-time');
+      timeEl.textContent = `${fmtDuration(activeSite.seconds)} today`;
+      timeEl.hidden = false;
+    }
   }
 
   const list = document.getElementById('sites-list');

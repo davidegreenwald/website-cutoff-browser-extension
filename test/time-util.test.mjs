@@ -1,8 +1,8 @@
-// Unit tests for the midnight-splitting helper that attributes active time to
-// the correct local day(s).
+// Unit tests for the pure time-tracking helpers: the midnight split, the active-
+// domain decision gate, and the creditable-interval (gap/sliver) logic.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitAcrossDays } from '../background/time-util.js';
+import { splitAcrossDays, decideActiveDomain, creditableInterval, UNKNOWN } from '../background/time-util.js';
 
 const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo, d, h, mi, s).getTime();
 
@@ -34,4 +34,51 @@ test('two crossings span a full middle day', () => {
   assert.deepEqual(out.map(c => c[0]), ['2026-06-13', '2026-06-14', '2026-06-15']);
   assert.equal(out[1][1], 24 * 3600 * 1000); // full middle day (no DST that day)
   assert.equal(out.reduce((s, c) => s + c[1], 0), end - start);
+});
+
+// ── decideActiveDomain ──────────────────────────────────────────────────
+const SITES = [{ domain: 'reddit.com', limit: 3 }];
+const ACTIVE = {
+  trackTime: true, idleState: 'active', windowFocused: true,
+  windowId: 1, windowIdNone: -1, activeTabUrl: 'https://www.reddit.com/', sites: SITES,
+};
+
+test('decideActiveDomain: active on a tracked (sub)domain', () => {
+  assert.equal(decideActiveDomain(ACTIVE), 'reddit.com');
+});
+test('decideActiveDomain: untracked URL → null', () => {
+  assert.equal(decideActiveDomain({ ...ACTIVE, activeTabUrl: 'https://example.com/' }), null);
+});
+test('decideActiveDomain: trackTime off → null', () => {
+  assert.equal(decideActiveDomain({ ...ACTIVE, trackTime: false }), null);
+});
+test('decideActiveDomain: idle/locked → null', () => {
+  assert.equal(decideActiveDomain({ ...ACTIVE, idleState: 'idle' }), null);
+  assert.equal(decideActiveDomain({ ...ACTIVE, idleState: 'locked' }), null);
+});
+test('decideActiveDomain: unfocused window / WINDOW_ID_NONE → null', () => {
+  assert.equal(decideActiveDomain({ ...ACTIVE, windowFocused: false }), null);
+  assert.equal(decideActiveDomain({ ...ACTIVE, windowId: -1 }), null);
+});
+test('decideActiveDomain: no active tab → null; empty/about:blank → UNKNOWN (keep session)', () => {
+  assert.equal(decideActiveDomain({ ...ACTIVE, activeTabUrl: null }), null);
+  assert.equal(decideActiveDomain({ ...ACTIVE, activeTabUrl: '' }), UNKNOWN);
+  assert.equal(decideActiveDomain({ ...ACTIVE, activeTabUrl: 'about:blank' }), UNKNOWN);
+});
+
+// ── creditableInterval ──────────────────────────────────────────────────
+const CR = { maxVerifiedMs: 75000, minSegmentMs: 2000 };
+
+test('creditableInterval: a normal span is credited in full', () => {
+  assert.deepEqual(creditableInterval(1000, 61000, CR), { start: 1000, end: 61000 });
+});
+test('creditableInterval: a sub-minimum sliver is discarded', () => {
+  assert.equal(creditableInterval(1000, 2500, CR), null);
+});
+test('creditableInterval: a span beyond one heartbeat cycle (sleep) is discarded', () => {
+  assert.equal(creditableInterval(1000, 1000 + 3_600_000, CR), null);
+});
+test('creditableInterval: zero/negative elapsed → null', () => {
+  assert.equal(creditableInterval(5000, 5000, CR), null);
+  assert.equal(creditableInterval(5000, 1000, CR), null);
 });

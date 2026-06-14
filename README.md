@@ -152,8 +152,8 @@ Mechanics: a single "active session" is checkpointed once a minute and on every 
 Open it from **View statistics** in the popup or Options (visible when **Show statistics dashboard** is on). It reads local data directly and live-updates as you browse. It shows, for a **Today / 7-day / 30-day** range:
 
 - Summary cards: total visits, total active time, active days, busiest day.
-- **Visits per site** and **Active time per site** bar charts.
-- **Daily trend** line chart (all sites, or one site via the selector).
+- **Visits per site** and **Active time per site** bar charts (sorted high-to-low).
+- **Daily trend** line chart — all sites or one (selector), toggled between visits and active time.
 - **Visits by hour** heatmap. *(Hour-of-day is available for visits only — active time is stored per day, not per timestamp.)*
 - **Clear all history** — deletes all stored visits and active time; keeps your site list and limits.
 
