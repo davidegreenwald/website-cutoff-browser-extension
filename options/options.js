@@ -9,8 +9,40 @@ const statusEl = document.getElementById('status');
 const form = document.getElementById('add-site');
 const clearBtn = document.getElementById('clear-today');
 
+// Feature toggles (mirror of background/settings.js schema).
+const trackTimeEl = document.getElementById('toggle-track-time');
+const retainHistoryEl = document.getElementById('toggle-retain-history');
+const showDashboardEl = document.getElementById('toggle-show-dashboard');
+const openDashboardBtn = document.getElementById('open-dashboard');
+
+// Keep in sync with background/settings.js DEFAULT_SETTINGS.
+const SCHEMA_VERSION = 1;
+const DEFAULTS = {
+  schemaVersion: SCHEMA_VERSION,
+  sites: [],
+  trackTime: true,
+  retainHistory: true,
+  showDashboard: true,
+};
+
+// Merge stored settings over defaults so feature flags are NEVER dropped on
+// load/save/live-update. (Previously this kept only `sites`, which silently
+// wiped the flags on the next add/edit.)
+function normalizeSettings(stored) {
+  const s = (stored && typeof stored === 'object') ? stored : {};
+  return {
+    ...DEFAULTS,
+    ...s,
+    schemaVersion: SCHEMA_VERSION,
+    sites: Array.isArray(s.sites) ? s.sites : [],
+    trackTime: s.trackTime !== false,
+    retainHistory: s.retainHistory !== false,
+    showDashboard: s.showDashboard !== false,
+  };
+}
+
 // ── State ────────────────────────────────────────────────────────────
-let settings = { sites: [] };
+let settings = { ...DEFAULTS };
 let visitLog = {};
 
 // ── Date helper (mirror of background/visit-log.js) ──────────────────
@@ -108,11 +140,10 @@ function render() {
 // ── Persistence ──────────────────────────────────────────────────────
 async function load() {
   const data = await browser.storage.local.get(['settings', 'visitLog']);
-  settings = (data.settings && Array.isArray(data.settings.sites))
-    ? { sites: data.settings.sites }
-    : { sites: [] };
+  settings = normalizeSettings(data.settings);
   visitLog = data.visitLog || {};
   render();
+  renderFeatures();
 }
 
 async function save() {
@@ -198,16 +229,36 @@ clearBtn.addEventListener('click', async () => {
   render();
 });
 
+// ── Feature toggles ──────────────────────────────────────────────────
+function renderFeatures() {
+  trackTimeEl.checked = settings.trackTime !== false;
+  retainHistoryEl.checked = settings.retainHistory !== false;
+  showDashboardEl.checked = settings.showDashboard !== false;
+  openDashboardBtn.hidden = settings.showDashboard === false;
+}
+
+async function onToggle(key, checked) {
+  if (settings[key] === checked) return;
+  settings[key] = checked;
+  await save();              // writes the full settings object (flags preserved)
+  renderFeatures();
+}
+
+trackTimeEl.addEventListener('change', () => onToggle('trackTime', trackTimeEl.checked));
+retainHistoryEl.addEventListener('change', () => onToggle('retainHistory', retainHistoryEl.checked));
+showDashboardEl.addEventListener('change', () => onToggle('showDashboard', showDashboardEl.checked));
+
+openDashboardBtn.addEventListener('click', () => {
+  browser.tabs.create({ url: browser.runtime.getURL('dashboard/dashboard.html') });
+});
+
 // Live refresh if storage changes from elsewhere (e.g. background prune).
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.visitLog) visitLog = changes.visitLog.newValue || {};
-  if (changes.settings) {
-    settings = (changes.settings.newValue && Array.isArray(changes.settings.newValue.sites))
-      ? { sites: changes.settings.newValue.sites }
-      : { sites: [] };
-  }
+  if (changes.settings) settings = normalizeSettings(changes.settings.newValue);
   render();
+  renderFeatures();
 });
 
 load();

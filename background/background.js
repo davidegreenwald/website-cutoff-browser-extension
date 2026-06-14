@@ -3,16 +3,25 @@
 
 import { loadSettings, onSettingsChanged } from './settings.js';
 import { resolveTrackedDomain, isExtensionUrl } from './domain-match.js';
-import { todayCount, recordVisit, pruneOldDays } from './visit-log.js';
+import { todayCount, recordVisit, pruneOldDays, RETENTION_DAYS } from './visit-log.js';
 import { getTabDomain, setTabDomain, clearTabDomain, backfillTabState } from './tab-state.js';
+import * as timeTracker from './time-tracker.js';
+import { pruneOldDays as pruneTimeLog } from './time-log.js';
 
 // In-memory settings cache. The two hot listeners read this every navigation;
 // reading from storage.local on every request would be wasteful and async-heavy.
-let _settings = { sites: [] };
+let _settings = { sites: [], trackTime: true, retainHistory: true, showDashboard: true };
+
+// Inject the live settings cache into the time tracker (synchronous, so its
+// top-level listeners have a settings source as soon as events fire).
+timeTracker.initTimeTracker(() => _settings);
 
 (async function init() {
   _settings = await loadSettings();
-  onSettingsChanged(s => { _settings = s; });
+  // On a settings change, refresh the cache AND re-evaluate the active session
+  // (so toggling time tracking off immediately flushes any open session).
+  onSettingsChanged(s => { _settings = s; timeTracker.recomputeLocked(); });
+  await timeTracker.startup();
 })();
 
 // ──────────────────────────────────────────────────────────────────────
@@ -89,7 +98,10 @@ async function startupBackfill() {
   _settings = await loadSettings();
   const tabs = await browser.tabs.query({});
   await backfillTabState(tabs, _settings.sites);
-  await pruneOldDays();
+  const days = _settings.retainHistory ? RETENTION_DAYS : 1;
+  await pruneOldDays(days);
+  await pruneTimeLog(days);
+  await timeTracker.recomputeLocked();
 }
 browser.runtime.onStartup.addListener(startupBackfill);
 browser.runtime.onInstalled.addListener(startupBackfill);
@@ -108,7 +120,11 @@ browser.alarms.create('midnight-prune', {
   periodInMinutes: 24 * 60,
 });
 browser.alarms.onAlarm.addListener((a) => {
-  if (a.name === 'midnight-prune') pruneOldDays();
+  if (a.name === 'midnight-prune') {
+    const days = _settings.retainHistory ? RETENTION_DAYS : 1;
+    pruneOldDays(days);
+    pruneTimeLog(days);
+  }
 });
 
 // ──────────────────────────────────────────────────────────────────────
@@ -116,7 +132,7 @@ browser.alarms.onAlarm.addListener((a) => {
 // ──────────────────────────────────────────────────────────────────────
 browser.runtime.onMessage.addListener(async (msg) => {
   if (msg && msg.type === 'getSnapshot') {
-    const snapshot = { sites: [] };
+    const snapshot = { sites: [], showDashboard: _settings.showDashboard };
     for (const s of _settings.sites) {
       snapshot.sites.push({
         domain: s.domain,

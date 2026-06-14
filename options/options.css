@@ -177,3 +177,30 @@ button.remove:hover {
 .error { color: var(--danger); margin: 8px 0 0; font-size: 13px; min-height: 1em; }
 .status { color: var(--muted); margin: 12px 0 0; font-size: 13px; text-align: right; min-height: 1em; }
 .hint { color: var(--muted); margin: 8px 0 0; font-size: 13px; }
+
+/* ── Feature toggles ───────────────────────────────────────────────── */
+#features .toggle { margin: 0 0 14px; }
+#features .toggle:last-of-type { margin-bottom: 0; }
+#features .toggle label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 500;
+}
+#features input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#features .toggle .hint { margin: 4px 0 0 26px; }
+
+.link-btn {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 8px 16px;
+}
+.link-btn:hover { background: rgba(90, 125, 107, 0.08); }

@@ -1,0 +1,10 @@
+{
+  "name": "domain-visit-limiter",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Dev tooling only (tests). Excluded from the packaged extension via web-ext-config.cjs.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
