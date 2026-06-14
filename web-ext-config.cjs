@@ -2,12 +2,16 @@
 // Docs: https://extensionworkshop.com/documentation/develop/web-ext-command-reference/
 
 module.exports = {
-  // Don't bundle the plan file or junk into the .zip
+  // Don't bundle the plan file, dev tooling, or junk into the .zip
   ignoreFiles: [
     'web-ext-artifacts',
     '*.md',
     '.DS_Store',
     'web-ext-config.cjs',
+    'package.json',
+    'package-lock.json',
+    'node_modules',
+    'test',
   ],
   build: {
     overwriteDest: true,

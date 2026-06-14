@@ -30,6 +30,32 @@
       <p id="empty" class="empty" hidden>No sites yet. Add one below.</p>
     </section>
 
+    <section id="features">
+      <h2>Features</h2>
+      <div class="toggle">
+        <label>
+          <input type="checkbox" id="toggle-track-time">
+          <span>Track active time on these sites</span>
+        </label>
+        <p class="hint">Records how long each tracked site is the focused tab while you're active (not idle). Stored locally; never sent anywhere.</p>
+      </div>
+      <div class="toggle">
+        <label>
+          <input type="checkbox" id="toggle-retain-history">
+          <span>Keep 30-day history &amp; analytics</span>
+        </label>
+        <p class="hint">Retains visits and active time for 30 days to power the dashboard. When off, only today is kept.</p>
+      </div>
+      <div class="toggle">
+        <label>
+          <input type="checkbox" id="toggle-show-dashboard">
+          <span>Show statistics dashboard</span>
+        </label>
+        <p class="hint">Shows the “View statistics” links in the toolbar popup and here.</p>
+      </div>
+      <p><button type="button" id="open-dashboard" class="link-btn" hidden>View statistics →</button></p>
+    </section>
+
     <section>
       <h2>Add a site</h2>
       <form id="add-site" autocomplete="off">

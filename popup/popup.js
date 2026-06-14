@@ -7,10 +7,19 @@ async function init() {
     window.close();
   });
 
+  const statsBtn = document.getElementById('open-stats');
+  statsBtn.addEventListener('click', () => {
+    browser.tabs.create({ url: browser.runtime.getURL('dashboard/dashboard.html') });
+    window.close();
+  });
+
   const [snapshot, tabs] = await Promise.all([
-    browser.runtime.sendMessage({ type: 'getSnapshot' }).catch(() => ({ sites: [] })),
+    browser.runtime.sendMessage({ type: 'getSnapshot' }).catch(() => ({ sites: [], showDashboard: true })),
     browser.tabs.query({ active: true, currentWindow: true }),
   ]);
+
+  // Show the statistics entry point only when the dashboard feature is enabled.
+  statsBtn.hidden = snapshot.showDashboard === false;
 
   const activeTab = tabs[0];
   const activeHost = (() => {

@@ -85,3 +85,15 @@ li .d { color: var(--fg); }
 li .c { color: var(--muted); }
 li .c.at-limit { color: var(--danger); font-weight: 600; }
 li.empty { color: var(--muted); font-style: italic; }
+
+footer { padding: 8px 16px 12px; }
+#open-stats {
+  width: 100%;
+  font-size: 13px;
+  color: var(--accent);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  text-align: center;
+}
+#open-stats:hover { background: rgba(0,0,0,0.05); color: var(--accent); }

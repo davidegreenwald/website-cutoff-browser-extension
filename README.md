@@ -111,6 +111,14 @@ Open **Options** from the toolbar popup or `about:addons → Visit Limiter → P
 - **Remove a site**: the site stops being tracked, but today's count is preserved (re-adding the same day restores it).
 - **Clear today's counts**: zeroes all counters for today without touching the site list.
 
+### Features & toggles
+
+The **Features** section in Options has three independent switches (all **on** by default):
+
+- **Track active time** — records how long each tracked site is the focused tab while you're active (not idle/locked). Requires the `idle` permission. When off, no time is recorded and no time-tracking listeners do work.
+- **Keep 30-day history & analytics** — retains visits and active time for a rolling 30 days to power the dashboard. When off, only today is kept (older data is pruned, matching the original behavior).
+- **Show statistics dashboard** — shows the **View statistics** links in the popup and Options. When off, the links are hidden (data is untouched).
+
 ## How counting works
 
 A "visit" is recorded when a tab transitions from **not being on a tracked domain** to **being on one**. Concretely:
@@ -126,26 +134,58 @@ A "visit" is recorded when a tab transitions from **not being on a tracked domai
 
 Counts reset at **local midnight**. The blocked page tells you exactly how long until reset.
 
+## How time tracking works
+
+When **Track active time** is on, the extension accrues time for a tracked domain only while **all** of these hold: the domain is the **active tab**, its **window is focused**, and the OS reports you as **active** (not idle/locked). This measures attention, not tabs-left-open.
+
+| Situation | Time accrues? |
+|---|---|
+| `reddit.com` is the focused active tab and you're typing/scrolling | ✅ |
+| You switch to another tab or another app/window | ❌ (session ends) |
+| You stop touching the keyboard/mouse for ~15s (idle) or lock the screen | ❌ (trimmed back to when you went idle) |
+| `reddit.com` is open in a background tab | ❌ |
+
+Mechanics: a single "active session" is checkpointed once a minute and on every focus/idle/tab change; sessions that cross local midnight are split across days; time is stored per-day as milliseconds and shown rounded in the dashboard. Time tracking is **analytics only** — it never blocks a site.
+
+## Statistics dashboard
+
+Open it from **View statistics** in the popup or Options (visible when **Show statistics dashboard** is on). It reads local data directly and live-updates as you browse. It shows, for a **Today / 7-day / 30-day** range:
+
+- Summary cards: total visits, total active time, active days, busiest day.
+- **Visits per site** and **Active time per site** bar charts.
+- **Daily trend** line chart (all sites, or one site via the selector).
+- **Visits by hour** heatmap. *(Hour-of-day is available for visits only — active time is stored per day, not per timestamp.)*
+- **Clear all history** — deletes all stored visits and active time; keeps your site list and limits.
+
+Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hidden data table for screen readers, and follow the light/dark theme.
+
 ## Architecture
 
 | Layer | File | Role |
 |---|---|---|
-| Manifest | `manifest.json` | MV3, event-page background, `<all_urls>` host permission, `webRequestBlocking` |
-| State | `background/settings.js` | Sites + limits in `storage.local` |
-| State | `background/visit-log.js` | ISO-timestamp arrays per domain in `storage.local`; lazy day-filtering |
+| Manifest | `manifest.json` | MV3, event-page background, `<all_urls>` host permission, `webRequestBlocking`, `idle` |
+| State | `background/settings.js` | Sites + limits + feature flags (`schemaVersion`) in `storage.local` |
+| State | `background/visit-log.js` | ISO-timestamp arrays per domain in `storage.local`; rolling 30-day retention; shared `todayKey`/`isWithinRetention` |
+| State | `background/time-log.js` | Active time as per-day **milliseconds** per domain in `storage.local`; rolling 30-day retention |
 | State | `background/tab-state.js` | Per-tab "current domain" in `storage.session` |
 | Logic | `background/domain-match.js` | URL → tracked domain resolution |
-| Listeners | `background/background.js` | Two listeners: `webRequest.onBeforeRequest` (block) + `webNavigation.onCommitted` (count) |
-| UI | `options/` | Configure sites and limits |
+| Logic | `background/time-util.js` | Pure time helpers (midnight split); no browser deps (unit-tested) |
+| Engine | `background/time-tracker.js` | Idle-aware active-session state machine; sole writer of the time log |
+| Logic | `dashboard/analytics.js` | Pure aggregation over the visit + time logs (unit-tested) |
+| Listeners | `background/background.js` | `webRequest.onBeforeRequest` (block) + `webNavigation.onCommitted` (count); wires the time tracker and retention prune |
+| UI | `options/` | Configure sites, limits, and feature toggles |
 | UI | `blocked/` | The "limit reached" page |
 | UI | `popup/` | Toolbar at-a-glance counts |
+| UI | `dashboard/` | Statistics dashboard (charts) |
 
 ### Why two listeners?
 
 - `webRequest.onBeforeRequest` can block but sees the *intent* URL (pre-redirect chain). We use it to decide whether to redirect to the blocked page.
 - `webNavigation.onCommitted` cannot block but sees the *final committed* URL. We use it to record visits — only navigations that actually land somewhere count.
 
-`onBeforeRequest` is **read-only**. `onCommitted` is the **sole writer**. This prevents double-counting on server-side redirects and keeps the blocking path fast.
+`onBeforeRequest` is **read-only**. `onCommitted` is the **sole writer** of the visit log. This prevents double-counting on server-side redirects and keeps the blocking path fast.
+
+Time tracking is a **separate** subsystem: `background/time-tracker.js` listens to `tabs`, `windows.onFocusChanged`, `idle.onStateChanged`, and a 1-minute alarm, and is the **sole writer of the time log**. It never touches the visit log or the blocking path, so the block-vs-count split is preserved.
 
 ## Firefox vs Chrome
 
@@ -163,14 +203,22 @@ In `web-ext run`, with `example.com` added at limit 3:
 6. Visit `m.example.com` → counted (subdomain matches); visit `example.org` → not counted.
 7. Add/edit/remove in options → changes apply on next navigation (no reload).
 8. Restart Firefox → visit log intact; open tabs do **not** re-count on first interaction.
+9. With **Track active time** on, focus `example.com` for >1 min → dashboard "Active time per site" increases; the trend/bar charts render.
+10. Switch to another window/app, or stop interacting for ~15s, or lock the screen → active time stops accruing.
+11. Toggle **Show statistics dashboard** off → the **View statistics** links vanish from popup and Options.
+12. Toggle **Track active time** off → any open session is flushed; the dashboard's time charts show a "tracking is off" placeholder; visit charts still render.
+13. Toggle **Keep history** off → the dashboard limits to **Today** (7/30-day disabled) and older data is pruned.
+14. Add/edit/remove a site after toggling features → the feature toggles **persist** (not reset).
+15. **Clear all history** in the dashboard → charts empty; visit-count limiting still works.
+16. Run `node --test test/*.test.mjs` → pure helpers (retention window, midnight split, analytics) pass.
 
 ## Private browsing
 
 Tab IDs in private windows are isolated from normal windows. For the extension to operate in private windows you must enable **Run in Private Windows** in `about:addons → Visit Limiter → Permissions`. Counts in private windows are stored separately only insofar as the tab IDs differ; the visit log itself is global (same `storage.local`).
 
-## Out of scope (v1)
+## Out of scope
 
-Chrome compatibility · `storage.sync` (cross-device) · time-of-day windows · per-tab time tracking · weekly/monthly limits · pin/password override · analytics · statistics dashboard · import/export · i18n · mobile Firefox UX.
+Chrome compatibility · `storage.sync` (cross-device) · time-of-day windows · time-based blocking (active-time is analytics-only) · weekly/monthly limits · pin/password override · hour-of-day for active time (stored per day) · import/export · i18n · mobile Firefox UX.
 
 ## References
 
