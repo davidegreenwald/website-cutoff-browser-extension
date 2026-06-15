@@ -99,16 +99,18 @@ function render() {
   emptyMsg.hidden = true;
   for (const site of settings.sites) {
     const tr = document.createElement('tr');
+    tr.className = 'site-table__row';
 
     const tdDomain = document.createElement('td');
-    tdDomain.className = 'col-domain';
+    tdDomain.className = 'site-table__cell site-table__cell--domain';
     tdDomain.textContent = site.domain;
     tr.appendChild(tdDomain);
 
     const tdLimit = document.createElement('td');
-    tdLimit.className = 'col-limit';
+    tdLimit.className = 'site-table__cell site-table__cell--limit';
     const limitInput = document.createElement('input');
     limitInput.type = 'number';
+    limitInput.className = 'control';
     limitInput.min = '1';
     limitInput.max = '999';
     limitInput.value = String(site.limit);
@@ -117,17 +119,17 @@ function render() {
     tr.appendChild(tdLimit);
 
     const tdCount = document.createElement('td');
-    tdCount.className = 'col-count';
+    tdCount.className = 'site-table__cell site-table__cell--count';
     const count = todayCount(site.domain);
     tdCount.textContent = `${count} / ${site.limit}`;
-    if (count >= site.limit) tdCount.classList.add('at-limit');
+    if (count >= site.limit) tdCount.classList.add('site-table__cell--at-limit');
     tr.appendChild(tdCount);
 
     const tdActions = document.createElement('td');
-    tdActions.className = 'col-actions';
+    tdActions.className = 'site-table__cell site-table__cell--actions';
     const rm = document.createElement('button');
     rm.type = 'button';
-    rm.className = 'remove';
+    rm.className = 'button button--remove';
     rm.textContent = 'Remove';
     rm.addEventListener('click', () => onRemove(site.domain));
     tdActions.appendChild(rm);
