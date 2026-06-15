@@ -25,14 +25,15 @@
     --bg: #f7f4ef;
     --fg: #2b2a28;
     --muted: #646360;          /* darkened from #6c6b67 → AA contrast on --bg */
-    --accent: #5a7d6b;
+    --accent: #4f7160;         /* deepened from #5a7d6b → AA as text on --bg (4.95:1) */
+    --on-accent: #ffffff;      /* text/icon on an accent fill */
     --danger: #a85a4a;
     --card: #ffffff;
     --border: #e5e1d8;
     --hover: #f0ede5;
 
     /* Tints — replace ad-hoc rgba() literals scattered across the old sheets */
-    --accent-tint: rgba(90, 125, 107, 0.08);
+    --accent-tint: rgba(79, 113, 96, 0.08);
     --danger-tint: rgba(168, 90, 74, 0.08);
     --ghost-hover: var(--hover);
 
@@ -80,6 +81,7 @@
       --fg: #e8e6e0;
       --muted: #9a9892;
       --accent: #8ab09a;
+      --on-accent: #1a1a1a;      /* dark ink on the light dark-mode accent (7.26:1) */
       --danger: #c87a6a;
       --card: #232220;
       --border: #353330;
@@ -155,7 +157,7 @@
   .button {
     font: inherit;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     border: none;
     padding: var(--space-2) var(--space-4);
     border-radius: var(--radius);

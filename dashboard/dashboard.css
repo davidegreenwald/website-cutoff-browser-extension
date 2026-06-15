@@ -25,7 +25,7 @@
     cursor: pointer;
   }
   .segmented__btn:hover { background: var(--hover); }
-  .segmented__btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .segmented__btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   .segmented__btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .segmented__btn:disabled:hover { background: transparent; }
 
