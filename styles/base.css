@@ -146,7 +146,6 @@
   }
   .cluster--between { justify-content: space-between; }
   .cluster--baseline { align-items: baseline; }
-  .cluster--wrap { flex-wrap: wrap; }
 }
 
 /* ──────────────────────────────── Components ──────────────────────────── */
@@ -227,12 +226,6 @@
 
 /* ──────────────────────────────── Utilities ──────────────────────────── */
 @layer utilities {
-  .text-muted { color: var(--muted); }
-  .text-danger { color: var(--danger); }
-  .tabular { font-variant-numeric: tabular-nums; }
-
-  .mt-2 { margin-top: var(--space-2); }
-  .mt-3 { margin-top: var(--space-3); }
   .mt-4 { margin-top: var(--space-4); }
   .mb-4 { margin-bottom: var(--space-4); }
 
