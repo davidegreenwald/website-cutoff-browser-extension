@@ -30,8 +30,8 @@ const chartTrend = document.getElementById('chart-trend');
 const chartHours = document.getElementById('chart-hours');
 const trendSelect = document.getElementById('trend-domain');
 const statusEl = document.getElementById('status');
-const rangeBtns = [...document.querySelectorAll('.range-btn')];
-const metricBtns = [...document.querySelectorAll('.metric-btn')];
+const rangeBtns = [...document.querySelectorAll('.segmented__btn[data-range]')];
+const metricBtns = [...document.querySelectorAll('.segmented__btn[data-metric]')];
 
 // ── Formatting helpers ───────────────────────────────────────────────
 function fmtDuration(seconds) {
@@ -59,7 +59,7 @@ function setChart(container, result, isEmpty, emptyMsg) {
   container.replaceChildren();
   if (isEmpty) {
     const p = document.createElement('p');
-    p.className = 'empty-chart';
+    p.className = 'chart-empty';
     p.textContent = emptyMsg;
     container.appendChild(p);
     return;
@@ -113,10 +113,10 @@ function renderCards() {
   cardsEl.replaceChildren();
   for (const c of cards) {
     const div = document.createElement('div');
-    div.className = 'card';
-    const k = document.createElement('div'); k.className = 'k'; k.textContent = c.k;
-    const v = document.createElement('div'); v.className = 'v'; v.textContent = c.v;
-    const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = c.sub;
+    div.className = 'stat';
+    const k = document.createElement('div'); k.className = 'stat__key'; k.textContent = c.k;
+    const v = document.createElement('div'); v.className = 'stat__value'; v.textContent = c.v;
+    const sub = document.createElement('div'); sub.className = 'stat__sub'; sub.textContent = c.sub;
     div.append(k, v, sub);
     cardsEl.appendChild(div);
   }

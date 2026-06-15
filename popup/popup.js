@@ -46,7 +46,7 @@ async function init() {
     document.getElementById('active-domain').textContent = activeSite.domain;
     const countEl = document.getElementById('active-count');
     countEl.textContent = `${activeSite.count} / ${activeSite.limit}`;
-    if (activeSite.count >= activeSite.limit) countEl.classList.add('at-limit');
+    if (activeSite.count >= activeSite.limit) countEl.classList.add('panel__value--at-limit');
 
     // Today's active time for this site (when time tracking is enabled).
     if (snapshot.trackTime !== false && typeof activeSite.seconds === 'number') {
@@ -60,18 +60,19 @@ async function init() {
   list.replaceChildren();
   if (snapshot.sites.length === 0) {
     const li = document.createElement('li');
-    li.className = 'empty';
+    li.className = 'site-list__empty';
     li.textContent = 'No sites yet — open options to add one.';
     list.appendChild(li);
     return;
   }
   for (const s of snapshot.sites) {
     const li = document.createElement('li');
+    li.className = 'site-list__item';
     const d = document.createElement('span');
-    d.className = 'd';
+    d.className = 'site-list__domain';
     d.textContent = s.domain;
     const c = document.createElement('span');
-    c.className = 'c' + (s.count >= s.limit ? ' at-limit' : '');
+    c.className = 'site-list__count' + (s.count >= s.limit ? ' site-list__count--at-limit' : '');
     c.textContent = `${s.count} / ${s.limit}`;
     li.appendChild(d);
     li.appendChild(c);

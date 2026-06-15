@@ -111,13 +111,13 @@ Open **Options** from the toolbar popup or `about:addons → Visit Limiter → P
 - **Remove a site**: the site stops being tracked, but today's count is preserved (re-adding the same day restores it).
 - **Clear today's counts**: zeroes all counters for today without touching the site list.
 
-### Features & toggles
+### Visit Statistics
 
-The **Features** section in Options has three independent switches (all **on** by default):
+The **Visit Statistics** section in Options (subtitle: *"All statistics data is only stored locally."*) has three independent switches (all **on** by default):
 
-- **Track active time** — records how long each tracked site is the focused tab while you're active (not idle/locked). Requires the `idle` permission. When off, no time is recorded and no time-tracking listeners do work.
-- **Keep 30-day history & analytics** — retains visits and active time for a rolling 30 days to power the dashboard. When off, only today is kept (older data is pruned, matching the original behavior).
 - **Show statistics dashboard** — shows the **View statistics** links in the popup and Options. When off, the links are hidden (data is untouched).
+- **Keep 30-day history & analytics** — retains visits and active time for a rolling 30 days to power the dashboard. When off, only today is kept (older data is pruned, matching the original behavior).
+- **Track active time on these sites** — records how long each tracked site is the focused tab while you're active (not idle/locked). Requires the `idle` permission. When off, no time is recorded and no time-tracking listeners do work.
 
 ## How counting works
 
@@ -177,6 +177,7 @@ Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hi
 | UI | `blocked/` | The "limit reached" page |
 | UI | `popup/` | Toolbar at-a-glance counts |
 | UI | `dashboard/` | Statistics dashboard (charts) |
+| Styles | `styles/base.css` | Shared ITCSS foundation (`@layer` tokens/reset/elements/objects/components/utilities); each page links it then a slim page sheet. Plain BEM classes; CSS never selects an id |
 
 ### Why two listeners?
 

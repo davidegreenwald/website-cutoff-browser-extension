@@ -12,7 +12,15 @@ See @README.md for install (`web-ext` sign/run), the counting model, the time-tr
 
 - Vanilla JS ES modules. No build step, no runtime dependencies — `npx web-ext` does lint/run/build/sign.
 - Background entry: `background/background.js` (manifest `background.type: "module"` — event page, not a service worker).
-- UI surfaces: `options/`, `popup/`, `blocked/`, `dashboard/`.
+- UI surfaces: `options/`, `popup/`, `blocked/`, `dashboard/`. **Options page layout** (`options/options.html`): sections in order — Tracked sites → Add a site → **Visit Statistics** → Danger zone. The statistics section heading reads **"Visit Statistics"** (subtitle "All statistics data is only stored locally."); the three toggles render Show dashboard → Keep history → Track active time. Each toggle is `[input.toggle__input] [.toggle__body: <label.toggle__label for> + <p.toggle__hint>]`, and the checkbox carries `aria-describedby` pointing at the hint's id (the hint stays outside the label so the checkbox's accessible name stays concise).
+- **CSS approach: ITCSS + plain BEM, no build step.** The project's styling methodology is **ITCSS** (Inverted Triangle CSS, csswizardry) expressed with native CSS cascade `@layer`, plus **plain BEM** class names (no `o-`/`c-`/`u-` prefixes). Structure: `styles/base.css` (shared) + one slim page sheet each (`options/popup/blocked/dashboard`). `base.css` declares the layer order **once** — `@layer settings, generic, elements, objects, components, utilities;` — and is the single source of truth for design tokens (`:root` + dark `@media`), reset, element defaults, layout objects (`.wrap`/`.cluster`), shared components (`.button`+modifiers, `.card`, `.lede`/`.hint`/`.status`/`.empty`/`.notice`), and utilities. Each page links `../styles/base.css` **first**, then its page sheet, which appends into the same layers via `@layer components { … }` (page sheets never re-declare the order line). `styles/` is packaged (not in `web-ext-config.cjs` `ignoreFiles`); `base.css` loads same-origin, so it stays **out** of `web_accessible_resources`.
+  - **ID policy & concessions (the rule + its edge-cases).** Rule: **CSS selects only classes — never an `#id`.** IDs survive in HTML for two legitimate non-styling jobs, which is consistent with ITCSS/csswizardry (the objection is to IDs as *styling* hooks, not as behavior/anchor hooks):
+    1. **JS hooks** — `getElementById('sites-body'|'chart-visits'|'status'|…)`. Kept; renaming them would mean rewriting JS for no styling gain.
+    2. **A11y anchors** — `for=`/`aria-describedby` can *only* reference an `id`, so the three toggle checkboxes (`toggle-show-dashboard`/`-retain-history`/`-track-time`) and each toggle hint `<p>` (`hint-*`) **must** keep ids. Not convertible to classes.
+    - **Declassed:** `#features` was a CSS-only id (no JS/a11y use) → removed; its rules moved to `.toggle*`/`.card__sub` classes.
+    - **Tolerated:** a few structural ids that are neither JS nor CSS hooks (e.g. `id="cards-section"`) are harmless and left in place — they are not CSS selectors, so they don't violate the rule.
+    - **Not a violation:** bare-element styling (`h1`/`h2`/`a` in the `elements` layer, `html`/`body` in `generic`, `input`/`select` via the `.control` class) is ITCSS-by-design. "Class per element" applies to component/structural elements, which all carry a BEM class.
+  - **CSS↔JS drift is the live hazard.** Classes emitted or read by JS — `.site-table__cell--at-limit`, `.panel__value--at-limit`, `.site-list__*`, `.stat/__key/__value/__sub`, `.chart`/`.chart--bar|line|heatmap`/`.chart__*`, `.segmented__btn[data-range|data-metric]` — must be renamed in the CSS **and** the JS string in the **same** change, or styling/behavior silently breaks (a `querySelectorAll` that returns `[]` kills range/metric switching with no error).
 - `package.json` exists for **dev tooling only** (`node --test`); it is `type: module` and excluded from the packaged extension via `web-ext-config.cjs` `ignoreFiles` (along with `test/`). Source files are loaded by Firefox per the manifest, not by node.
 
 ## Commands
@@ -38,6 +46,14 @@ See @README.md for install (`web-ext` sign/run), the counting model, the time-tr
 ## Firefox-only — do not port to Chrome
 
 Depends on `webRequestBlocking`, which Chrome MV3 restricts to enterprise-managed extensions; Firefox MV3 keeps it for all extensions. Chrome support is explicitly out of scope.
+
+## Manifest & permissions (least-privilege — do not regress)
+
+- **No `tabs` permission.** `<all_urls>` host permission already exposes `tab.url`/`title`/`favIconUrl`; `tabs.query`/`onActivated`/`onUpdated`/`onRemoved`/`create` need no permission. Re-adding `tabs` would broaden scope for nothing.
+- **`web_accessible_resources` lists only `blocked/blocked.html`.** It is the `webRequest` redirect target (reached from a web context). Its `<link>`/`<script>` (`blocked.css`/`blocked.js`) load **same-origin** once the `moz-extension://` page is open — do **not** re-add them to WAR (over-exposure + fingerprinting surface). The dashboard is opened via `tabs.create`, so it is correctly absent from WAR.
+- **`onMessage` validates the sender** (`background.js`): `if (sender.id !== browser.runtime.id) return;`. Keep this guard if a content script is ever added.
+- **`strict_min_version: "142.0"` is deliberate, not arbitrary.** `data_collection_permissions` requires **Firefox for Android 142**; lowering it trips `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION` in `web-ext lint`. Validate any change with the linter — never set this from version memory.
+- **CI**: `.github/workflows/ci.yml` runs `web-ext lint --warnings-as-errors` + `node --test` on push/PR.
 
 ## Signing
 

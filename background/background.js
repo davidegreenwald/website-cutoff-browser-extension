@@ -130,7 +130,11 @@ browser.alarms.onAlarm.addListener((a) => {
 // ──────────────────────────────────────────────────────────────────────
 // Message handler for popup.js — provides on-demand state snapshots.
 // ──────────────────────────────────────────────────────────────────────
-browser.runtime.onMessage.addListener(async (msg) => {
+browser.runtime.onMessage.addListener(async (msg, sender) => {
+  // Defense-in-depth: only honor messages from our own extension pages
+  // (popup/options/dashboard). Web pages can't reach this in Firefox today,
+  // but this future-proofs against a content script being added later.
+  if (sender.id !== browser.runtime.id) return;
   if (msg && msg.type === 'getSnapshot') {
     const snapshot = {
       sites: [],
