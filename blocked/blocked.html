@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <title>Visit limit reached</title>
+  <link rel="stylesheet" href="../styles/base.css">
   <link rel="stylesheet" href="blocked.css">
 </head>
 <body>
   <main class="card">
     <h1 id="headline">Daily limit reached</h1>
-    <p id="body" class="message">Loading…</p>
-    <p id="reset" class="reset"></p>
-    <div class="actions">
-      <button id="home" type="button">Take me elsewhere</button>
+    <p id="body" class="card__lead">Loading…</p>
+    <p id="reset" class="card__meta"></p>
+    <div class="card__actions">
+      <button id="home" type="button" class="button button--lg">Take me elsewhere</button>
     </div>
-    <p class="footnote">You set this limit. Counts reset at local midnight.</p>
+    <p class="card__footnote">You set this limit. Counts reset at local midnight.</p>
   </main>
   <script src="blocked.js"></script>
 </body>
