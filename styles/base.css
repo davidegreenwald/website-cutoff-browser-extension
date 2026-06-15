@@ -1,0 +1,267 @@
+/* base.css — shared ITCSS foundation for every extension page.
+ *
+ * The cascade-layer order is declared ONCE here. Page sheets (options.css,
+ * popup.css, blocked.css, dashboard.css) are linked AFTER this file and append
+ * their rules into these same named layers via `@layer components { … }` — so
+ * a page sheet never restates the order line, and source order across the two
+ * <link>s no longer governs the cascade (the layer does). No build step: this
+ * is plain CSS loaded same-origin from each moz-extension:// page.
+ *
+ * Layers map to ITCSS:
+ *   settings   — design tokens (the single source of truth)
+ *   generic    — reset / box-sizing
+ *   elements   — bare-element defaults (no classes)
+ *   objects    — layout primitives, no cosmetics
+ *   components — styled, reusable blocks (page sheets extend this layer)
+ *   utilities  — single-purpose overrides (win last)
+ */
+
+@layer settings, generic, elements, objects, components, utilities;
+
+/* ───────────────────────────────── Settings ───────────────────────────── */
+@layer settings {
+  :root {
+    /* Color — light */
+    --bg: #f7f4ef;
+    --fg: #2b2a28;
+    --muted: #646360;          /* darkened from #6c6b67 → AA contrast on --bg */
+    --accent: #5a7d6b;
+    --danger: #a85a4a;
+    --card: #ffffff;
+    --border: #e5e1d8;
+    --hover: #f0ede5;
+
+    /* Tints — replace ad-hoc rgba() literals scattered across the old sheets */
+    --accent-tint: rgba(90, 125, 107, 0.08);
+    --danger-tint: rgba(168, 90, 74, 0.08);
+    --ghost-hover: var(--hover);
+
+    /* Chart tokens — consumed by the inline SVGs in charts.js; derive from base
+       so dark mode follows automatically. */
+    --chart-bar: var(--accent);
+    --chart-line: var(--accent);
+    --chart-grid: var(--border);
+    --chart-text: var(--fg);
+    --chart-muted: var(--muted);
+
+    /* Spacing scale (4px base) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+
+    /* Radius scale */
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+    --radius-xl: 12px;
+
+    /* Type scale */
+    --fs-xs: 12px;
+    --fs-sm: 13px;
+    --fs-md: 14px;
+    --fs-base: 15px;
+    --fs-lg: 17px;
+    --fs-stat: 22px;
+    --fs-h1: 26px;
+    --lh: 1.5;
+
+    /* Type family */
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a;
+      --fg: #e8e6e0;
+      --muted: #9a9892;
+      --accent: #8ab09a;
+      --danger: #c87a6a;
+      --card: #232220;
+      --border: #353330;
+      --hover: #2c2b29;
+      --accent-tint: rgba(138, 176, 154, 0.14);
+      --danger-tint: rgba(200, 122, 106, 0.14);
+    }
+  }
+}
+
+/* ───────────────────────────────── Generic ────────────────────────────── */
+@layer generic {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    font-size: var(--fs-base);
+    line-height: var(--lh);
+  }
+}
+
+/* ───────────────────────────────── Elements ───────────────────────────── */
+@layer elements {
+  h1 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--fs-h1);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  a { color: var(--accent); }
+}
+
+/* ───────────────────────────────── Objects ────────────────────────────── */
+@layer objects {
+  /* Centered page container (scrolling pages: options, dashboard). */
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-6) 64px;
+  }
+
+  /* Horizontal group with consistent gap. */
+  .cluster {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .cluster--between { justify-content: space-between; }
+  .cluster--baseline { align-items: baseline; }
+  .cluster--wrap { flex-wrap: wrap; }
+}
+
+/* ──────────────────────────────── Components ──────────────────────────── */
+@layer components {
+  /* Buttons — one filled base, explicit modifiers (resolves the old
+     options/blocked/dashboard vs popup hover inconsistency). */
+  .button {
+    font: inherit;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: filter 0.15s ease;
+  }
+  .button:hover { filter: brightness(1.05); }
+  .button:active { filter: brightness(0.95); }
+
+  .button--ghost { background: transparent; color: var(--muted); }
+  .button--ghost:hover { background: var(--ghost-hover); color: var(--fg); filter: none; }
+
+  .button--outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .button--outline:hover { background: var(--accent-tint); filter: none; }
+
+  .button--danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  .button--danger:hover { background: var(--danger-tint); filter: none; }
+
+  .button--remove { background: transparent; color: var(--muted); padding: 6px 10px; }
+  .button--remove:hover { color: var(--danger); background: var(--hover); filter: none; }
+
+  .button--link {
+    background: none; border: none; color: var(--accent);
+    padding: 0; text-decoration: underline;
+  }
+  .button--link:hover { filter: none; }
+
+  .button--icon { padding: 2px 6px; font-size: 16px; border-radius: var(--radius-sm); }
+  .button--lg { padding: 10px 20px; border-radius: var(--radius-md); }
+  .button--block { width: 100%; }
+
+  /* Form control (text / number / select). Width is contextual, set per page. */
+  .control {
+    font: inherit;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    padding: 6px var(--space-2);
+    border-radius: var(--radius);
+  }
+
+  /* Card / panel surface. */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5) var(--space-6);
+    margin: 0 0 var(--space-5);
+  }
+
+  /* Page masthead (heading block above the content). */
+  .masthead { margin-bottom: var(--space-8); }
+
+  /* Shared text fragments. */
+  .lede { margin: 0; color: var(--muted); }
+  .hint { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+  .status {
+    margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--fs-sm);
+    text-align: right; min-height: 1em;
+  }
+  .empty { margin: var(--space-3) 0 0; color: var(--muted); font-style: italic; }
+  .notice {
+    margin: 0 0 var(--space-2); color: var(--muted); background: var(--bg);
+    border: 1px dashed var(--border); border-radius: var(--radius);
+    padding: 10px var(--space-3); font-size: var(--fs-sm);
+  }
+}
+
+/* ──────────────────────────────── Utilities ──────────────────────────── */
+@layer utilities {
+  .text-muted { color: var(--muted); }
+  .text-danger { color: var(--danger); }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .mt-2 { margin-top: var(--space-2); }
+  .mt-3 { margin-top: var(--space-3); }
+  .mt-4 { margin-top: var(--space-4); }
+  .mb-4 { margin-bottom: var(--space-4); }
+
+  /* Keyboard-only focus ring. In the last layer, so it wins over component
+     focus styling without raising specificity. */
+  :where(.button, .control, .segmented__btn, a):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Screen-reader-only (paired with each SVG chart's visible figure). */
+  .visually-hidden {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0; padding: 0; margin: -1px;
+  }
+}
+
+/* Reduced motion — UNLAYERED so it beats every layered transition (including
+   page-sheet components) without needing !important. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.001ms;
+    scroll-behavior: auto;
+  }
+}
