@@ -1,0 +1,27 @@
+name: CI
+
+# Mirrors the "validate before sign" workflow in README.md.
+# Enforces the project's standard: web-ext lint clean + unit tests green.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      # errors 0 / warnings 0 / notices 0 — warnings are treated as failures.
+      - name: Lint extension (web-ext)
+        run: npx --yes web-ext@latest lint --warnings-as-errors
+
+      # Pure helpers: retention window, midnight split, analytics.
+      - name: Unit tests
+        run: node --test test/*.test.mjs

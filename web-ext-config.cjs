@@ -7,6 +7,7 @@ module.exports = {
     'web-ext-artifacts',
     '*.md',
     '.DS_Store',
+    '.github',
     'web-ext-config.cjs',
     'package.json',
     'package-lock.json',
