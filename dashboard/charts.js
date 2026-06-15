@@ -5,7 +5,7 @@
 // returns { svg, table }: an accessible inline SVG (role="img" + aria-label,
 // data elements labelled, decorative shapes aria-hidden) plus a visually-hidden
 // <table> data fallback for screen readers. Colors come from CSS custom
-// properties (see dashboard.css), so dark mode is automatic.
+// properties (see dashboard.css / styles/base.css), so dark mode is automatic.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -54,7 +54,7 @@ export function renderBarChart(data, max, opts = {}) {
   const H = Math.max(ROW, data.length * ROW) + PAD_T;
   const scale = Math.max(max, 1);
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title, class: 'chart chart-bar',
+    viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title, class: 'chart chart--bar',
   });
   svg.style.width = '100%';
   svg.style.height = 'auto';
@@ -66,21 +66,21 @@ export function renderBarChart(data, max, opts = {}) {
 
     const label = svgEl('text', {
       x: PAD_L - 8, y: y + BAR_H / 2, 'text-anchor': 'end',
-      'dominant-baseline': 'middle', class: 'chart-label',
+      'dominant-baseline': 'middle', class: 'chart__label',
     });
     label.textContent = d.label;
     g.appendChild(label);
 
     const rect = svgEl('rect', {
       x: PAD_L, y, width: d.value > 0 ? Math.max(barW, 2) : 0, height: BAR_H, rx: 3,
-      class: 'chart-bar-rect', role: 'graphics-symbol', 'aria-roledescription': 'bar',
+      class: 'chart__bar', role: 'graphics-symbol', 'aria-roledescription': 'bar',
       'aria-label': `${d.label}: ${d.text ?? d.value}`, tabindex: '0',
     });
     g.appendChild(rect);
 
     const val = svgEl('text', {
       x: PAD_L + Math.max(barW, 0) + 6, y: y + BAR_H / 2,
-      'dominant-baseline': 'middle', class: 'chart-value',
+      'dominant-baseline': 'middle', class: 'chart__value',
     });
     val.textContent = d.text ?? String(d.value);
     g.appendChild(val);
@@ -112,23 +112,23 @@ export function renderLineChart(data, opts = {}) {
   const summary = `${title}: ${n} days, peak ${fmt(maxVal)}, total ${fmt(total)}`;
   const svg = svgEl('svg', {
     viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': summary,
-    class: 'chart chart-line', tabindex: '0',
+    class: 'chart chart--line', tabindex: '0',
   });
   svg.style.width = '100%';
   svg.style.height = 'auto';
 
   svg.appendChild(svgEl('line', {
     x1: PAD.l, y1: PAD.t + innerH, x2: PAD.l + innerW, y2: PAD.t + innerH,
-    class: 'chart-axis', 'aria-hidden': 'true',
+    class: 'chart__axis', 'aria-hidden': 'true',
   }));
 
   if (n > 0) {
     const pts = data.map((d, i) => `${x(i)},${y(d.value)}`).join(' ');
     svg.appendChild(svgEl('polygon', {
       points: `${PAD.l},${PAD.t + innerH} ${pts} ${PAD.l + innerW},${PAD.t + innerH}`,
-      class: 'chart-area', 'aria-hidden': 'true',
+      class: 'chart__area', 'aria-hidden': 'true',
     }));
-    svg.appendChild(svgEl('polyline', { points: pts, class: 'chart-stroke', 'aria-hidden': 'true' }));
+    svg.appendChild(svgEl('polyline', { points: pts, class: 'chart__stroke', 'aria-hidden': 'true' }));
   }
 
   const table = buildTable(
@@ -153,7 +153,7 @@ export function renderHourHeatmap(hours, opts = {}) {
   const summary = hasData ? `${title}: busiest hour ${peak}:00` : `${title}: no data yet`;
 
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': summary, class: 'chart chart-heatmap',
+    viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': summary, class: 'chart chart--heatmap',
   });
   svg.style.width = '100%';
   svg.style.height = 'auto';
@@ -161,11 +161,11 @@ export function renderHourHeatmap(hours, opts = {}) {
   hours.forEach((v, h) => {
     svg.appendChild(svgEl('rect', {
       x: PAD.l + h * cellW + 1, y: PAD.t, width: Math.max(cellW - 2, 1), height: cellH, rx: 2,
-      class: 'chart-cell', 'aria-hidden': 'true',
+      class: 'chart__cell', 'aria-hidden': 'true',
       'fill-opacity': v === 0 ? '0.06' : (0.15 + 0.85 * (v / max)).toFixed(3),
     }));
     if (h % 6 === 0) {
-      const lbl = svgEl('text', { x: PAD.l + h * cellW + 1, y: H - 4, class: 'chart-axis-label' });
+      const lbl = svgEl('text', { x: PAD.l + h * cellW + 1, y: H - 4, class: 'chart__axis-label' });
       lbl.textContent = `${h}`;
       svg.appendChild(lbl);
     }

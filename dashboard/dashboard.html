@@ -3,67 +3,68 @@
 <head>
   <meta charset="utf-8">
   <title>Visit Limiter — Statistics</title>
+  <link rel="stylesheet" href="../styles/base.css">
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-  <main>
-    <header>
-      <div class="title-row">
+  <main class="wrap">
+    <header class="masthead">
+      <div class="cluster cluster--between cluster--baseline">
         <h1>Statistics</h1>
-        <button id="open-options" type="button" class="link-btn">Options →</button>
+        <button id="open-options" type="button" class="button button--outline">Options →</button>
       </div>
-      <p class="lede">Visits and active time for your tracked sites. Data stays on this device.</p>
-      <div class="range" role="group" aria-label="Date range">
-        <button type="button" class="range-btn" data-range="1">Today</button>
-        <button type="button" class="range-btn" data-range="7">7 days</button>
-        <button type="button" class="range-btn" data-range="30">30 days</button>
+      <p class="lede mb-4">Visits and active time for your tracked sites. Data stays on this device.</p>
+      <div class="segmented" role="group" aria-label="Date range">
+        <button type="button" class="segmented__btn" data-range="1">Today</button>
+        <button type="button" class="segmented__btn" data-range="7">7 days</button>
+        <button type="button" class="segmented__btn" data-range="30">30 days</button>
       </div>
     </header>
 
     <p id="empty" class="empty" hidden>No tracked sites yet. Add one in
-      <button type="button" id="empty-options" class="link-inline">Options</button>.</p>
+      <button type="button" id="empty-options" class="button button--link">Options</button>.</p>
 
     <div id="content" hidden>
-      <section id="cards-section">
+      <section id="cards-section" class="card">
         <h2>Summary</h2>
-        <div id="cards" class="cards"><!-- stat cards rendered by dashboard.js --></div>
+        <div id="cards" class="stat-grid"><!-- stat cards rendered by dashboard.js --></div>
       </section>
 
-      <section>
+      <section class="card">
         <h2>Visits per site</h2>
         <div id="chart-visits" class="chart-wrap"></div>
       </section>
 
-      <section id="time-section">
+      <section id="time-section" class="card">
         <h2>Active time per site</h2>
         <p id="time-disabled" class="notice" hidden>Time tracking is off — enable it in Options to see active time.</p>
         <div id="chart-time" class="chart-wrap"></div>
       </section>
 
-      <section>
+      <section class="card">
         <h2>Daily trend</h2>
         <div class="trend-controls">
           <label class="trend-pick">
-            <span>Show</span>
-            <select id="trend-domain"></select>
+            <span class="trend-pick__label">Show</span>
+            <select id="trend-domain" class="control"></select>
           </label>
-          <div class="metric" role="group" aria-label="Trend metric">
-            <button type="button" class="metric-btn" data-metric="visits">Visits</button>
-            <button type="button" class="metric-btn" data-metric="time">Active time</button>
+          <div class="segmented" role="group" aria-label="Trend metric">
+            <button type="button" class="segmented__btn" data-metric="visits">Visits</button>
+            <button type="button" class="segmented__btn" data-metric="time">Active time</button>
           </div>
         </div>
         <div id="chart-trend" class="chart-wrap"></div>
       </section>
 
-      <section>
+      <section class="card">
         <h2>Visits by hour</h2>
         <div id="chart-hours" class="chart-wrap"></div>
         <p class="hint">Hour-of-day is available for visits only — active time is stored per day.</p>
       </section>
 
-      <section class="danger">
+      <section class="card">
         <h2>History</h2>
-        <button id="clear-history" type="button">Clear all history</button>
+        <button id="clear-history" type="button" class="button button--danger">Clear all history</button>
         <p class="hint">Deletes all stored visits and active time. Your site list and limits are kept.</p>
       </section>
     </div>
