@@ -7,8 +7,9 @@ const count = Number(params.get('count') || 0);
 const limit = Number(params.get('limit') || 0);
 
 // Calm, non-punitive wording.
+const visits = count === 1 ? 'time' : 'times';
 document.getElementById('body').textContent =
-  `You have already visited ${domain} ${count} times today. Phew. Take a break.`;
+  `You have already visited ${domain} ${count} ${visits} today. Phew. Take a break.`;
 
 // Per-day limit — static for the life of this page, so render it once.
 const limitEl = document.getElementById('limit');
