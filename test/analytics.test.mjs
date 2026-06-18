@@ -7,7 +7,9 @@ import {
   dailySeriesForDomain,
   dailySeriesOverall,
   totals,
+  totalsFromSeries,
   busiestDay,
+  busiestDayFromSeries,
   hourOfDayVisits,
 } from '../dashboard/analytics.js';
 
@@ -71,10 +73,24 @@ test('totals + averages', () => {
   assert.equal(t.activeDays, 1);
 });
 
-test('busiestDay — by visits and by time', () => {
+test('busiestDay — by visits (byTime removed)', () => {
   const b = busiestDay(visitLog, timeLog, sites, 30, now);
   assert.deepEqual(b.byVisits, { date: '2026-06-13', visits: 3 });
-  assert.deepEqual(b.byTime, { date: '2026-06-13', seconds: 1967 });
+  assert.equal('byTime' in b, false); // dead computation removed
+});
+
+test('totalsFromSeries / busiestDayFromSeries — derive from a precomputed series', () => {
+  const series = dailySeriesOverall(visitLog, timeLog, sites, 30, now);
+  const t = totalsFromSeries(series, 30);
+  assert.equal(t.totalVisits, 4); // today 3 + yesterday 1
+  assert.equal(t.totalSeconds, 2567); // 1967 (today) + 600 (yesterday reddit)
+  assert.equal(t.activeDays, 2);
+  // The public totals() delegates to the same helper → identical result.
+  assert.deepEqual(t, totals(visitLog, timeLog, sites, 30, now));
+  assert.deepEqual(busiestDayFromSeries(series).byVisits, {
+    date: '2026-06-13',
+    visits: 3,
+  });
 });
 
 test('hourOfDayVisits — buckets by local hour (today)', () => {

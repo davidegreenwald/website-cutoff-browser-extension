@@ -46,8 +46,30 @@
       <div id="content" hidden>
         <section class="card">
           <h2>Summary</h2>
+          <!-- Static cards (HTML-first): dashboard.js only sets .stat__value /
+               .stat__sub text and toggles each conditional card's [hidden].
+               Fixed labels live here; ids are JS hooks. -->
           <div id="cards" class="stat-grid">
-            <!-- stat cards rendered by dashboard.js -->
+            <div class="stat" id="stat-visits">
+              <div class="stat__key">Total visits</div>
+              <div class="stat__value"></div>
+              <div class="stat__sub"></div>
+            </div>
+            <div class="stat" id="stat-time" hidden>
+              <div class="stat__key">Active time</div>
+              <div class="stat__value"></div>
+              <div class="stat__sub"></div>
+            </div>
+            <div class="stat" id="stat-days" hidden>
+              <div class="stat__key">Active days</div>
+              <div class="stat__value"></div>
+              <div class="stat__sub"></div>
+            </div>
+            <div class="stat" id="stat-busiest" hidden>
+              <div class="stat__key">Busiest day</div>
+              <div class="stat__value"></div>
+              <div class="stat__sub"></div>
+            </div>
           </div>
         </section>
 
@@ -86,10 +108,6 @@
         <section class="card">
           <h2>Visits by hour</h2>
           <div id="chart-hours" class="chart-wrap"></div>
-          <p class="hint">
-            Hour-of-day is available for visits only — active time is stored per
-            day.
-          </p>
         </section>
 
         <section class="card">

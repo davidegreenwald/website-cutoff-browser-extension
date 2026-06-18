@@ -5,6 +5,7 @@ import { loadSettings, onSettingsChanged } from './settings.js';
 import { resolveTrackedDomain, isExtensionUrl } from './domain-match.js';
 import {
   todayCount,
+  countOnDay,
   recordVisit,
   pruneOldDays,
   RETENTION_DAYS,
@@ -161,13 +162,19 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
       showDashboard: _settings.showDashboard,
       trackTime: _settings.trackTime,
     };
-    const { timeLog = {} } = await browser.storage.local.get('timeLog');
+    // One batched read for ALL sites (was N+1 sequential reads: one timeLog +
+    // one visitLog per site via todayCount). countOnDay does the per-domain
+    // count in memory.
+    const { visitLog = {}, timeLog = {} } = await browser.storage.local.get([
+      'visitLog',
+      'timeLog',
+    ]);
     const tk = todayKey();
     for (const s of _settings.sites) {
       snapshot.sites.push({
         domain: s.domain,
         limit: s.limit,
-        count: await todayCount(s.domain),
+        count: countOnDay(visitLog[s.domain], tk),
         seconds: Math.floor(((timeLog[s.domain] || {})[tk] || 0) / 1000),
       });
     }

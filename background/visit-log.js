@@ -30,16 +30,22 @@ export function isWithinRetention(
   return dayKey >= todayKey(lower) && dayKey <= todayKey(now);
 }
 
-export async function todayCount(domain) {
-  const { visitLog = {} } = await browser.storage.local.get('visitLog');
-  const key = todayKey();
-  const arr = visitLog[domain] || [];
+// Pure: count timestamps in `arr` that fall on `key` (YYYY-MM-DD, default today).
+// Shared by todayCount (one storage read for one domain) and background
+// getSnapshot (one read for ALL sites) so the per-domain count logic lives in
+// exactly one place. No storage/DOM — unit-testable.
+export function countOnDay(arr, key = todayKey()) {
   let n = 0;
-  for (const ts of arr) {
+  for (const ts of arr || []) {
     const d = new Date(ts);
     if (!isNaN(d.getTime()) && todayKey(d) === key) n++;
   }
   return n;
+}
+
+export async function todayCount(domain) {
+  const { visitLog = {} } = await browser.storage.local.get('visitLog');
+  return countOnDay(visitLog[domain]);
 }
 
 export async function recordVisit(domain, isoTs) {

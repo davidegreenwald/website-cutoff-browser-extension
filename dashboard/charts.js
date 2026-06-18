@@ -46,6 +46,14 @@ function buildTable(caption, headers, rows) {
   return table;
 }
 
+// Format an hour 0–23 as a 12-hour clock label.
+// 0 → "12 a.m.", 11 → "11 a.m.", 12 → "12 p.m.", 23 → "11 p.m."
+function fmtHour12(h) {
+  const period = h < 12 ? 'a.m.' : 'p.m.';
+  const hr = h % 12 === 0 ? 12 : h % 12;
+  return `${hr} ${period}`;
+}
+
 // Horizontal bar chart. data: [{ label, value, text? }]; `text` is the display
 // string (defaults to value). `max` is the scale ceiling.
 export function renderBarChart(data, max, opts = {}) {
@@ -156,6 +164,63 @@ export function renderLineChart(data, opts = {}) {
     }),
   );
 
+  // Y-axis: value labels (right-aligned in the left gutter) + light gridlines
+  // at 0 / half / peak. Dedupe collapses tiny ranges (e.g. peak of 1 → 0, 1).
+  const yTicks = [...new Set([0, 0.5, 1].map((f) => Math.round(maxVal * f)))];
+  for (const tv of yTicks) {
+    if (tv > 0) {
+      svg.appendChild(
+        svgEl('line', {
+          x1: PAD.l,
+          y1: y(tv),
+          x2: PAD.l + innerW,
+          y2: y(tv),
+          class: 'chart__grid',
+          'aria-hidden': 'true',
+        }),
+      );
+    }
+    const yLbl = svgEl('text', {
+      x: PAD.l - 6,
+      y: y(tv),
+      'text-anchor': 'end',
+      'dominant-baseline': 'middle',
+      class: 'chart__axis-label',
+      'aria-hidden': 'true',
+    });
+    yLbl.textContent = fmt(tv);
+    svg.appendChild(yLbl);
+  }
+
+  // X-axis: up to four date labels (always first + last), edge-anchored so the
+  // ends don't clip the chart bounds.
+  if (n > 0) {
+    const want = Math.min(n, 4);
+    const idxs =
+      n === 1
+        ? [0]
+        : [
+            ...new Set(
+              Array.from({ length: want }, (_, k) =>
+                Math.round((k / (want - 1)) * (n - 1)),
+              ),
+            ),
+          ];
+    for (const i of idxs) {
+      const anchor =
+        n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
+      const xLbl = svgEl('text', {
+        x: x(i),
+        y: PAD.t + innerH + 14,
+        'text-anchor': anchor,
+        class: 'chart__axis-label',
+        'aria-hidden': 'true',
+      });
+      xLbl.textContent = data[i].date;
+      svg.appendChild(xLbl);
+    }
+  }
+
   if (n > 0) {
     const pts = data.map((d, i) => `${x(i)},${y(d.value)}`).join(' ');
     svg.appendChild(
@@ -194,9 +259,10 @@ export function renderHourHeatmap(hours, opts = {}) {
   const cellH = H - PAD.t - PAD.b;
   const max = Math.max(1, ...hours);
   const hasData = hours.some((v) => v > 0);
-  const peak = hasData ? hours.indexOf(Math.max(...hours)) : -1;
+  // When hasData, max === Math.max(...hours) (some hour ≥ 1), so reuse it.
+  const peak = hasData ? hours.indexOf(max) : -1;
   const summary = hasData
-    ? `${title}: busiest hour ${peak}:00`
+    ? `${title}: busiest hour ${fmtHour12(peak)}`
     : `${title}: no data yet`;
 
   const svg = svgEl('svg', {
@@ -227,7 +293,7 @@ export function renderHourHeatmap(hours, opts = {}) {
         y: H - 4,
         class: 'chart__axis-label',
       });
-      lbl.textContent = `${h}`;
+      lbl.textContent = fmtHour12(h);
       svg.appendChild(lbl);
     }
   });
@@ -235,7 +301,7 @@ export function renderHourHeatmap(hours, opts = {}) {
   const table = buildTable(
     title,
     ['Hour', 'Visits'],
-    hours.map((v, h) => [`${h}:00`, v]),
+    hours.map((v, h) => [fmtHour12(h), v]),
   );
   return { svg, table };
 }

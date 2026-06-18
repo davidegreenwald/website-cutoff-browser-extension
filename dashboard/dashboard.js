@@ -7,8 +7,8 @@ import {
   summaryByDomain,
   dailySeriesForDomain,
   dailySeriesOverall,
-  totals,
-  busiestDay,
+  totalsFromSeries,
+  busiestDayFromSeries,
   hourOfDayVisits,
 } from './analytics.js';
 import {
@@ -30,7 +30,11 @@ let trendMetric = 'visits'; // 'visits' | 'time'
 // ── Elements ─────────────────────────────────────────────────────────
 const emptyEl = document.getElementById('empty');
 const contentEl = document.getElementById('content');
-const cardsEl = document.getElementById('cards');
+// Static stat cards (built in dashboard.html); we only update text + [hidden].
+const statVisits = document.getElementById('stat-visits');
+const statTime = document.getElementById('stat-time');
+const statDays = document.getElementById('stat-days');
+const statBusiest = document.getElementById('stat-busiest');
 const chartVisits = document.getElementById('chart-visits');
 const chartTime = document.getElementById('chart-time');
 const timeDisabled = document.getElementById('time-disabled');
@@ -113,55 +117,51 @@ function renderRange() {
   }
 }
 
-function renderCards() {
-  const t = totals(visitLog, timeLog, settings.sites, range);
-  const busiest = busiestDay(visitLog, timeLog, settings.sites, range);
-  const cards = [
-    {
-      k: 'Total visits',
-      v: String(t.totalVisits),
-      sub: `${t.avgVisitsPerDay.toFixed(1)}/day avg`,
-    },
-  ];
-  if (settings.trackTime) {
-    cards.push({
-      k: 'Active time',
-      v: fmtDuration(t.totalSeconds),
-      sub: `${fmtDuration(t.avgSecondsPerDay)}/day avg`,
-    });
-  }
-  cards.push({
-    k: 'Active days',
-    v: `${t.activeDays} / ${range}`,
-    sub: range === 1 ? 'today' : `of last ${range} days`,
-  });
-  const busy = busiest.byVisits;
-  cards.push({
-    k: 'Busiest day',
-    v: busy ? fmtDate(busy.date) : '—',
-    sub: busy ? `${busy.visits} visits` : 'no visits yet',
-  });
+// Update one static card's value + sub text (label is fixed in the HTML).
+function setStat(card, value, sub) {
+  card.querySelector('.stat__value').textContent = value;
+  card.querySelector('.stat__sub').textContent = sub;
+}
 
-  cardsEl.replaceChildren();
-  for (const c of cards) {
-    const div = document.createElement('div');
-    div.className = 'stat';
-    const k = document.createElement('div');
-    k.className = 'stat__key';
-    k.textContent = c.k;
-    const v = document.createElement('div');
-    v.className = 'stat__value';
-    v.textContent = c.v;
-    const sub = document.createElement('div');
-    sub.className = 'stat__sub';
-    sub.textContent = c.sub;
-    div.append(k, v, sub);
-    cardsEl.appendChild(div);
+// HTML-first: the four cards live in dashboard.html. We only set text and
+// toggle [hidden] (which removes a card from layout AND the a11y tree). Takes
+// the precomputed overall daily series so totals/busiestDay aren't recomputed.
+function renderCards(series) {
+  const t = totalsFromSeries(series, range);
+
+  setStat(
+    statVisits,
+    String(t.totalVisits),
+    `${t.avgVisitsPerDay.toFixed(1)}/day avg`,
+  );
+
+  statTime.hidden = !settings.trackTime;
+  if (settings.trackTime) {
+    setStat(
+      statTime,
+      fmtDuration(t.totalSeconds),
+      `${fmtDuration(t.avgSecondsPerDay)}/day avg`,
+    );
+  }
+
+  // Active days and Busiest day are trivial for a single day (Today =
+  // 1 active day, busiest = today), so show them only for multi-day ranges.
+  const multiDay = range > 1;
+  statDays.hidden = !multiDay;
+  statBusiest.hidden = !multiDay;
+  if (multiDay) {
+    setStat(statDays, `${t.activeDays} / ${range}`, `of last ${range} days`);
+    const busy = busiestDayFromSeries(series).byVisits;
+    setStat(
+      statBusiest,
+      busy ? fmtDate(busy.date) : '—',
+      busy ? `${busy.visits} visits` : 'no visits yet',
+    );
   }
 }
 
-function renderVisitsChart() {
-  const rows = summaryByDomain(visitLog, timeLog, settings.sites, range)
+function renderVisitsChart(summary) {
+  const rows = summary
     .map((r) => ({ label: r.domain, value: r.visits, text: String(r.visits) }))
     .sort((a, b) => b.value - a.value); // most-visited first
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -174,14 +174,14 @@ function renderVisitsChart() {
   setChart(chartVisits, chart, isEmpty, 'No visits in this range yet.');
 }
 
-function renderTimeChart() {
+function renderTimeChart(summary) {
   if (!settings.trackTime) {
     timeDisabled.hidden = false;
     chartTime.replaceChildren();
     return;
   }
   timeDisabled.hidden = true;
-  const rows = summaryByDomain(visitLog, timeLog, settings.sites, range)
+  const rows = summary
     .map((r) => ({
       label: r.domain,
       value: r.seconds,
@@ -213,10 +213,13 @@ function renderTrendControls() {
   }
 }
 
-function renderTrendChart() {
+// `overall` is the precomputed dailySeriesOverall passed by render(); the
+// metric/domain change handlers call this with no arg and recompute only the
+// ALL series (the single-domain series is always domain-specific).
+function renderTrendChart(overall) {
   const series =
     trendDomain === ALL
-      ? dailySeriesOverall(visitLog, timeLog, settings.sites, range)
+      ? overall || dailySeriesOverall(visitLog, timeLog, settings.sites, range)
       : dailySeriesForDomain(visitLog, timeLog, trendDomain, range);
   const useTime = trendMetric === 'time';
   const data = series.map((d) => ({
@@ -245,17 +248,25 @@ function renderHoursChart() {
   setChart(chartHours, chart, isEmpty, 'No visits in this range yet.');
 }
 
+// Rebuild the <option> list only when the site set changes (it's stable across
+// range/metric clicks and the ~1/min heartbeat re-render). The selected value
+// is synced cheaply every call via trendSelect.value (no DOM rebuild).
+let _trendOptionsSig = null;
 function populateTrendDomains() {
   const wanted = [ALL, ...settings.sites.map((s) => s.domain)];
   if (!wanted.includes(trendDomain)) trendDomain = ALL;
-  trendSelect.replaceChildren();
-  for (const val of wanted) {
-    const opt = document.createElement('option');
-    opt.value = val;
-    opt.textContent = val === ALL ? 'All sites' : val;
-    if (val === trendDomain) opt.selected = true;
-    trendSelect.appendChild(opt);
+  const sig = wanted.join('\n');
+  if (sig !== _trendOptionsSig) {
+    _trendOptionsSig = sig;
+    trendSelect.replaceChildren();
+    for (const val of wanted) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = val === ALL ? 'All sites' : val;
+      trendSelect.appendChild(opt);
+    }
   }
+  trendSelect.value = trendDomain;
 }
 
 function render() {
@@ -267,10 +278,17 @@ function render() {
   renderRange();
   populateTrendDomains();
   renderTrendControls();
-  renderCards();
-  renderVisitsChart();
-  renderTimeChart();
-  renderTrendChart();
+
+  // Compute the shared aggregates ONCE, then pass them down. Previously
+  // dailySeriesOverall ran 3× (totals + busiestDay + ALL-trend) and
+  // summaryByDomain ran 2× (both bar charts) per render.
+  const overall = dailySeriesOverall(visitLog, timeLog, settings.sites, range);
+  const summary = summaryByDomain(visitLog, timeLog, settings.sites, range);
+
+  renderCards(overall);
+  renderVisitsChart(summary);
+  renderTimeChart(summary);
+  renderTrendChart(overall);
   renderHoursChart();
 }
 

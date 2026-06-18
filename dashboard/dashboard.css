@@ -134,6 +134,13 @@
     stroke-width: 1;
   }
 
+  .chart__grid {
+    stroke: var(--chart-grid);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0.6;
+  }
+
   .chart__axis-label {
     fill: var(--chart-muted);
     font-size: 10px;

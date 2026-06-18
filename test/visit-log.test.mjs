@@ -2,7 +2,11 @@
 // deterministic across machines and timezones.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isWithinRetention, todayKey } from '../background/visit-log.js';
+import {
+  isWithinRetention,
+  todayKey,
+  countOnDay,
+} from '../background/visit-log.js';
 
 test('today is within any window', () => {
   const now = new Date(2026, 5, 13, 12, 0, 0);
@@ -41,4 +45,19 @@ test('DST fall-back window stays 30 calendar days', () => {
   const now = new Date(2026, 10, 10, 12, 0, 0); // Nov 10 2026 (after US fall-back Nov 1)
   assert.equal(isWithinRetention('2026-10-12', 30, now), true);
   assert.equal(isWithinRetention('2026-10-11', 30, now), false);
+});
+
+test('countOnDay — counts only timestamps on the given day, ignores malformed', () => {
+  const now = new Date(2026, 5, 13, 12, 0, 0);
+  const key = todayKey(now); // '2026-06-13'
+  const arr = [
+    new Date(2026, 5, 13, 9, 0).toISOString(),
+    new Date(2026, 5, 13, 23, 30).toISOString(),
+    new Date(2026, 5, 12, 22, 0).toISOString(), // yesterday — excluded
+    'not-a-date',
+    null,
+  ];
+  assert.equal(countOnDay(arr, key), 2);
+  assert.equal(countOnDay(undefined, key), 0); // missing domain array
+  assert.equal(countOnDay([], key), 0);
 });

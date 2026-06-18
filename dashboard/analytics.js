@@ -103,10 +103,11 @@ export function dailySeriesOverall(
   });
 }
 
-// Totals + averages across the range. avg* divide by `range` calendar days;
-// activeDays = days with any visit or any time.
-export function totals(visitLog, timeLog, sites, range, now = new Date()) {
-  const series = dailySeriesOverall(visitLog, timeLog, sites, range, now);
+// Totals + averages over a PRECOMPUTED overall daily series. Split from
+// totals() so a render that already holds the series (see dashboard.render)
+// derives totals + busiestDay without recomputing dailySeriesOverall.
+// avg* divide by `range` calendar days; activeDays = days with any visit or time.
+export function totalsFromSeries(series, range) {
   let totalVisits = 0,
     totalSeconds = 0,
     activeDays = 0;
@@ -124,19 +125,29 @@ export function totals(visitLog, timeLog, sites, range, now = new Date()) {
   };
 }
 
-// Busiest day, separately by visits and by time. → { byVisits, byTime } (each
-// { date, ... } or null when the range is empty).
-export function busiestDay(visitLog, timeLog, sites, range, now = new Date()) {
-  const series = dailySeriesOverall(visitLog, timeLog, sites, range, now);
-  let byVisits = null,
-    byTime = null;
+export function totals(visitLog, timeLog, sites, range, now = new Date()) {
+  return totalsFromSeries(
+    dailySeriesOverall(visitLog, timeLog, sites, range, now),
+    range,
+  );
+}
+
+// Busiest day BY VISITS over a precomputed overall daily series.
+// → { byVisits } ({ date, visits } or null when the range has no visits).
+// (Busiest-by-time was removed: no UI surface consumed it.)
+export function busiestDayFromSeries(series) {
+  let byVisits = null;
   for (const d of series) {
     if (d.visits > 0 && (!byVisits || d.visits > byVisits.visits))
       byVisits = { date: d.date, visits: d.visits };
-    if (d.seconds > 0 && (!byTime || d.seconds > byTime.seconds))
-      byTime = { date: d.date, seconds: d.seconds };
   }
-  return { byVisits, byTime };
+  return { byVisits };
+}
+
+export function busiestDay(visitLog, timeLog, sites, range, now = new Date()) {
+  return busiestDayFromSeries(
+    dailySeriesOverall(visitLog, timeLog, sites, range, now),
+  );
 }
 
 // Visit count per local hour-of-day (0..23) across the range. VISITS ONLY.

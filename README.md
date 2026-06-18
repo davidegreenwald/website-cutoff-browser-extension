@@ -191,10 +191,10 @@ Mechanics: a single "active session" is checkpointed once a minute and on every 
 
 Open it from **View statistics** in the popup or Options (visible when **Show statistics dashboard** is on). It reads local data directly and live-updates as you browse. It shows, for a **Today / 7-day / 30-day** range:
 
-- Summary cards: total visits, total active time, active days, busiest day.
+- Summary cards: total visits and total active time, plus — on the **7-day / 30-day** ranges only — active days and busiest day. On **Today** those last two are trivial (one day), so only the two totals show and they widen to fill the row.
 - **Visits per site** and **Active time per site** bar charts (sorted high-to-low).
-- **Daily trend** line chart — all sites or one (selector), toggled between visits and active time.
-- **Visits by hour** heatmap. *(Hour-of-day is available for visits only — active time is stored per day, not per timestamp.)*
+- **Daily trend** line chart — all sites or one (selector), toggled between visits and active time. Has y-axis value labels with light gridlines and x-axis date labels for context.
+- **Visits by hour** heatmap, labelled in 12-hour time (`12 a.m.`, `6 a.m.`, `12 p.m.`, `6 p.m.`).
 - **Clear all history** — deletes all stored visits and active time; keeps your site list and limits.
 
 Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hidden data table for screen readers, and follow the light/dark theme.
@@ -246,12 +246,13 @@ In `web-ext run`, with `example.com` added at limit 3:
 8. Restart Firefox → visit log intact; open tabs do **not** re-count on first interaction.
 9. With **Track active time** on, focus `example.com` for >1 min → dashboard "Active time per site" increases; the trend/bar charts render.
 10. Switch to another window/app, or stop interacting for ~15s, or lock the screen → active time stops accruing.
-11. Toggle **Show statistics dashboard** off → the **View statistics** links vanish from popup and Options.
-12. Toggle **Track active time** off → any open session is flushed; the dashboard's time charts show a "tracking is off" placeholder; visit charts still render.
-13. Toggle **Keep history** off → the dashboard limits to **Today** (7/30-day disabled) and older data is pruned.
-14. Add/edit/remove a site after toggling features → the feature toggles **persist** (not reset).
-15. **Clear all history** in the dashboard → charts empty; visit-count limiting still works.
-16. Run `node --test test/*.test.mjs` → pure helpers (retention window, midnight split, analytics) pass.
+11. Open the dashboard: on **Today** the Summary shows two wide cards (Total visits + Active time); switch to **7-day/30-day** → Active days and Busiest day cards return. **Visits by hour** labels read `12 a.m. / 6 a.m. / 12 p.m. / 6 p.m.`; **Daily trend** shows y-axis value labels with gridlines and x-axis date labels (check both light and dark themes).
+12. Toggle **Show statistics dashboard** off → the **View statistics** links vanish from popup and Options.
+13. Toggle **Track active time** off → any open session is flushed; the dashboard's time charts show a "tracking is off" placeholder; visit charts still render.
+14. Toggle **Keep history** off → the dashboard limits to **Today** (7/30-day disabled) and older data is pruned.
+15. Add/edit/remove a site after toggling features → the feature toggles **persist** (not reset).
+16. **Clear all history** in the dashboard → charts empty; visit-count limiting still works.
+17. Run `node --test test/*.test.mjs` → pure helpers (retention window, midnight split, analytics) pass.
 
 ## Private browsing
 
