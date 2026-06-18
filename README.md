@@ -1,8 +1,8 @@
 # Domain Visit Limiter — Firefox extension
 
-Tracks how many times you've **arrived at** a configured domain in a calendar day and redirects you to a calm "limit reached" page once you exceed your per-site limit.
+Tracks how many times you've arrived at a configured domain in a calendar day and redirects you to a "limit reached" page once you exceed your per-site limit.
 
-Refreshes, in-site link clicks, and intra-domain navigation **don't** count. Only the act of going *back to* a site after leaving (closing the tab, switching to another site, or opening a fresh tab to that domain) increments the counter.
+Refreshes, in-site link clicks, and intra-domain navigation **don't** count. Only the act of going *back to* a site after leaving (closing the tab, switching to another site, or opening a new tab to that domain) increments the counter.
 
 ## Why
 
@@ -10,22 +10,28 @@ Reflexive site-revisits. The "I'll just quickly check..." loop. This extension m
 
 ## Install
 
-Firefox release builds reject unsigned extensions for permanent install. Three paths, in order of recommended-ness.
+### From the Firefox Add-ons store (recommended)
 
-### A. Permanent install via self-signing (recommended)
+Once the add-on is published on [addons.mozilla.org](https://addons.mozilla.org/) (AMO), install it like any other extension — search for it in the store or open its listing and click **Add to Firefox**. Firefox keeps it updated automatically.
 
-Mozilla offers free signing for "unlisted" (private) add-ons via [addons.mozilla.org](https://addons.mozilla.org/) (AMO). Produces a signed `.xpi` that installs permanently in any Firefox.
+> **Status:** the public AMO listing is set up by the maintainer (see [Publishing to AMO](#publishing-to-amo-maintainer)). Until then, use one of the manual paths below.
+
+The remaining paths are for development or private builds, in order of recommended-ness.
+
+### A. Permanent install via self-signing (unlisted)
+
+Mozilla offers free signing for "unlisted" (private) add-ons via [addons.mozilla.org](https://addons.mozilla.org/) (AMO). Produces a signed `.xpi` that installs permanently in any Firefox — handy for a personal build without going through the public store.
 
 **One-time setup:**
 
 1. **Sign in to AMO** at <https://addons.mozilla.org/> with a Firefox account (free).
 2. **Generate API credentials** at <https://addons.mozilla.org/developers/addon/api/key/> → **Generate new credentials**. You will get a `JWT issuer` and `JWT secret`. Keep these private.
-3. **Change the extension ID to one you control.** The current ID `domain-visit-limiter@local` is a placeholder. Once you sign, the ID locks to your AMO account forever — pick something durable, conventionally an `@`-address at a domain you own:
+3. **Decide on the extension ID.** `manifest.json` currently uses a generated UUID (`{6ba82fea-3fe0-4717-98c9-46d44486a574}`), which is a valid AMO ID. **The ID locks to your AMO account permanently on the first sign** — so set it before signing if you'd prefer a human-readable `@`-address. Either form works; pick one and don't change it afterward:
 
    ```json
    "browser_specific_settings": {
      "gecko": {
-       "id": "visit-limiter@yourdomain.com",
+       "id": "{6ba82fea-3fe0-4717-98c9-46d44486a574}",  // or e.g. "visit-limiter@yourdomain.com"
        ...
      }
    }
@@ -87,13 +93,17 @@ The extension stays loaded until you restart Firefox. Counts are stored in your 
 
 ### Validate the package
 
-Before signing or installing, run the linter:
+Before signing or installing, run the checks (the same gate CI enforces — see
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full dev workflow):
 
 ```bash
-npx --yes web-ext@latest lint
+npm ci                          # once: install dev tooling (eslint/prettier/stylelint)
+npm run lint                    # eslint + stylelint + prettier --check
+npm test                        # pure-helper unit tests
+npx --yes web-ext@latest lint   # extension-safety lint
 ```
 
-Expected: `errors 0 / warnings 0 / notices 0`.
+Expected: `errors 0 / warnings 0 / notices 0` from web-ext, and no JS/CSS/format errors.
 
 To produce an unsigned `.zip` (for testing the package shape, not for installation):
 
@@ -101,6 +111,36 @@ To produce an unsigned `.zip` (for testing the package shape, not for installati
 npx --yes web-ext@latest build
 # → web-ext-artifacts/<name>-<version>.zip
 ```
+
+## Publishing to AMO (maintainer)
+
+This repo publishes to the **listed** (public store) channel. The first listing is created by hand; every release after that is automated by `.github/workflows/release.yml`.
+
+### One-time setup
+
+1. **AMO account + API credentials.** Sign in at <https://addons.mozilla.org/>, then generate credentials at <https://addons.mozilla.org/developers/addon/api/key/> → a `JWT issuer` and `JWT secret`. Keep them private.
+2. **First submission, by hand.** AMO can only *automate updates* to an existing listing — the initial listing must be created manually:
+   - `npx --yes web-ext@latest build` to produce `web-ext-artifacts/<name>-<version>.zip`.
+   - At the [Developer Hub](https://addons.mozilla.org/developers/), **Submit a New Add-on** → choose **"On this site"** (listed) → upload the `.zip`.
+   - Set name, summary, description, **category** (Privacy & Security), and **license** (MIT). No privacy policy is required — the manifest declares `data_collection_permissions: { required: ["none"] }` and no data leaves the browser. No source-code archive is required either (plain JS, no build step).
+   - This locks the extension ID to your AMO account permanently.
+3. **GitHub secrets.** In the repo: **Settings → Secrets and variables → Actions → New repository secret**:
+   - `AMO_SIGN_KEY` = JWT issuer
+   - `AMO_SIGN_SECRET` = JWT secret
+
+### Cutting a release
+
+```bash
+# 1. Bump the version in BOTH manifest.json and package.json (must match; AMO
+#    rejects duplicate version numbers).
+# 2. Commit, then tag and push the tag:
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+The tag push triggers `release.yml`: `web-ext lint --warnings-as-errors` → unit tests → `web-ext build` → `web-ext sign --channel=listed` (via [`kewisch/action-web-ext`](https://github.com/kewisch/action-web-ext), using the two secrets and `amo-metadata.json`) → a GitHub Release with the built `.zip` attached. Listed submissions enter AMO's async review queue (`approvalTimeout: 0`, so CI doesn't wait); Firefox distributes the update to users once review completes.
+
+> For a private/unlisted build instead of a store release, use the manual `web-ext sign --channel=unlisted` flow in [Install → A](#a-permanent-install-via-self-signing-unlisted).
 
 ## Configure
 
@@ -199,7 +239,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 1. Visit `https://example.com` in two new tabs → popup shows `2 / 3`.
 2. Refresh, then click around within `example.com` → still `2 / 3`.
 3. Navigate to `wikipedia.org`, then back to `example.com` → `3 / 3`.
-4. Try `example.com` once more → redirects to blocked page; message reads *"You have already visited example.com 3 times today. Check again tomorrow."* with reset countdown.
+4. Try `example.com` once more → redirects to blocked page. Top-left shows the **Visit Limiter** brand (icon + name); message reads *"You have already visited example.com 3 times today. Phew. Take a break."*; two bullets read *"Resets at midnight (Xh Ym)"* and *"Limit: 3 per day"*. There is **no** "go elsewhere" button (the page is a deliberate dead end); the only action is the **Update your limit settings** link, which opens Options.
 5. Press browser **Back** on the blocked page → does **not** loop back to blocked page.
 6. Visit `m.example.com` → counted (subdomain matches); visit `example.org` → not counted.
 7. Add/edit/remove in options → changes apply on next navigation (no reload).
@@ -230,3 +270,9 @@ Chrome compatibility · `storage.sync` (cross-device) · time-of-day windows · 
 - [`storage.session` — MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage/session)
 - [Match patterns — MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Match_patterns)
 - [web-ext command reference](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/)
+
+## Contributing & license
+
+- Bugs, features, and PRs: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Security reports: see [SECURITY.md](SECURITY.md) — please report privately.
+- Licensed under the [MIT License](LICENSE).

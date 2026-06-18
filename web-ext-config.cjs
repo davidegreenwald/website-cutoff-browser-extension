@@ -13,6 +13,20 @@ module.exports = {
     'package-lock.json',
     'node_modules',
     'test',
+    // Lint/format tooling — dev-only, never shipped. eslint.config.js is a
+    // non-dotfile .js at the root, so it MUST be excluded explicitly or it
+    // would be packaged and linted by web-ext.
+    'eslint.config.js',
+    '.prettierrc.json',
+    '.prettierignore',
+    '.stylelintrc.json',
+    '.stylelintignore',
+    '.editorconfig',
+    '.git-blame-ignore-revs',
+    '.husky',
+    'amo-metadata.json', // AMO release metadata for `web-ext sign`, not extension code
+    'LICENSE',
+    'i-want-to-open-snug-boot.md', // plan file (already covered by *.md, listed for clarity)
   ],
   build: {
     overwriteDest: true,
@@ -21,9 +35,7 @@ module.exports = {
     // Useful for tailing background console + content script logs.
     browserConsole: true,
     // Pages that open with `web-ext run`.
-    startUrl: [
-      'about:debugging#/runtime/this-firefox',
-    ],
+    startUrl: ['about:debugging#/runtime/this-firefox'],
   },
   lint: {
     pretty: true,

@@ -1,0 +1,6 @@
+node_modules/
+web-ext-artifacts/
+package-lock.json
+
+# Markdown is hand-curated (README/CLAUDE.md tables, nested lists) — leave it alone.
+*.md

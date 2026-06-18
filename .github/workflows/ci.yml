@@ -1,12 +1,16 @@
 name: CI
 
 # Mirrors the "validate before sign" workflow in README.md.
-# Enforces the project's standard: web-ext lint clean + unit tests green.
+# Enforces the project's standard: lint/format clean + web-ext lint clean +
+# unit tests green.
 
 on:
   push:
     branches: [main]
   pull_request:
+
+env:
+  HUSKY: 0 # don't install git hooks in CI
 
 jobs:
   validate:
@@ -17,6 +21,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
+          cache: npm
+
+      - name: Install dev tooling
+        run: npm ci
+
+      # ESLint — code-quality lint, complements web-ext's extension-safety lint.
+      - name: Lint JS (eslint)
+        run: npm run lint:js
+
+      # stylelint — CSS quality (BEM + @layer aware).
+      - name: Lint CSS (stylelint)
+        run: npm run lint:css
+
+      # Prettier formatting must be clean.
+      - name: Check formatting (prettier)
+        run: npm run format:check
 
       # errors 0 / warnings 0 / notices 0 — warnings are treated as failures.
       - name: Lint extension (web-ext)
@@ -24,4 +44,4 @@ jobs:
 
       # Pure helpers: retention window, midnight split, analytics.
       - name: Unit tests
-        run: node --test test/*.test.mjs
+        run: npm test

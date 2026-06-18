@@ -1,0 +1,8 @@
+# git blame ignore-revs — keeps the one-time lint/format baseline out of blame.
+#
+# Enable locally:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub applies it automatically.)
+#
+# Add the full 40-character SHA of the "style: baseline format" commit below,
+# one SHA per line:

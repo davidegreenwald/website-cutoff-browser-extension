@@ -1,0 +1,86 @@
+name: Release
+
+# Tag-triggered release to the AMO **listed** channel.
+#
+# Prerequisites (one-time, done by hand — see README "Publishing to AMO"):
+#   1. The add-on listing already exists on AMO (first submission is manual).
+#   2. Repo secrets AMO_SIGN_KEY (JWT issuer) and AMO_SIGN_SECRET (JWT secret)
+#      are set under Settings → Secrets and variables → Actions.
+#
+# Per release: bump `version` in manifest.json (+ package.json), commit, then:
+#   git tag vX.Y.Z && git push origin vX.Y.Z
+# AMO rejects duplicate version numbers, so each tag must be a new version.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write # create the GitHub Release + upload assets
+
+env:
+  HUSKY: 0 # don't install git hooks in CI
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dev tooling
+        run: npm ci
+
+      # Same lint/format gate as CI.
+      - name: Lint JS (eslint)
+        run: npm run lint:js
+
+      - name: Lint CSS (stylelint)
+        run: npm run lint:css
+
+      - name: Check formatting (prettier)
+        run: npm run format:check
+
+      # Same gate as CI: errors 0 / warnings 0 / notices 0.
+      - name: Lint (web-ext)
+        run: npx --yes web-ext@latest lint --warnings-as-errors
+
+      # Pure helpers must pass before we ship.
+      - name: Unit tests
+        run: npm test
+
+      # Package the source (respects ignoreFiles in web-ext-config.cjs).
+      - name: Build
+        id: build
+        uses: kewisch/action-web-ext@v2
+        with:
+          cmd: build
+          source: .
+
+      # Submit to AMO on the listed (public store) channel. Listed submissions
+      # enter an async review queue, so approvalTimeout: 0 means "upload and
+      # don't wait for the signed XPI" — Firefox distributes the update once
+      # AMO finishes review.
+      - name: Sign (listed)
+        uses: kewisch/action-web-ext@v2
+        with:
+          cmd: sign
+          source: ${{ steps.build.outputs.target }}
+          channel: listed
+          apiKey: ${{ secrets.AMO_SIGN_KEY }}
+          apiSecret: ${{ secrets.AMO_SIGN_SECRET }}
+          metaDataFile: amo-metadata.json
+          approvalTimeout: 0
+
+      # Record the release on GitHub with the built .zip attached (the signed
+      # store build lives on AMO; this is a source-of-record convenience).
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.build.outputs.target }}
+          generate_release_notes: true
