@@ -1,0 +1,14 @@
+{
+  "summary": {
+    "en-US": "Tracks how many times you arrive at chosen sites each day and redirects to a calm \"limit reached\" page past your daily limit. Optional local-only active-time stats. Nothing leaves your browser."
+  },
+  "categories": {
+    "firefox": ["privacy-security"]
+  },
+  "license": "MIT",
+  "version": {
+    "release_notes": {
+      "en-US": "See the GitHub release notes for this version."
+    }
+  }
+}

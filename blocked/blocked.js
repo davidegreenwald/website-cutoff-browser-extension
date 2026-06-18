@@ -6,11 +6,16 @@ const domain = params.get('domain') || 'this site';
 const count = Number(params.get('count') || 0);
 const limit = Number(params.get('limit') || 0);
 
-// Exact message wording from the project brief.
+// Calm, non-punitive wording.
 document.getElementById('body').textContent =
-  `You have already visited ${domain} ${count} times today. Check again tomorrow.`;
+  `You have already visited ${domain} ${count} times today. Phew. Take a break.`;
 
-// Time until next local midnight.
+// Per-day limit — static for the life of this page, so render it once.
+const limitEl = document.getElementById('limit');
+if (limit > 0) limitEl.textContent = `Limit: ${limit} per day`;
+else limitEl.hidden = true;
+
+// Time until next local midnight (counts always reset at local midnight).
 function nextMidnight() {
   const d = new Date();
   d.setHours(24, 0, 0, 0);
@@ -20,18 +25,17 @@ function renderReset() {
   const ms = Math.max(0, nextMidnight() - Date.now());
   const hrs = Math.floor(ms / 3_600_000);
   const mins = Math.floor((ms % 3_600_000) / 60_000);
-  const limitLine = limit > 0 ? ` (limit: ${limit} per day)` : '';
   document.getElementById('reset').textContent =
-    `Resets in ${hrs}h ${mins}m${limitLine}.`;
+    `Resets at midnight (${hrs}h ${mins}m)`;
 }
 renderReset();
 setInterval(renderReset, 30_000);
 
-// "Take me elsewhere" — navigate to a neutral page rather than back to the
-// blocked URL. Using replace() so it doesn't leave the blocked page in history.
-document.getElementById('home').addEventListener('click', () => {
-  window.location.replace('about:blank');
-});
+// The only way off this page is to change the limit. Opening Options keeps the
+// blocked tab a dead end on purpose (reuses the popup/dashboard pattern).
+document
+  .getElementById('edit-limit')
+  .addEventListener('click', () => browser.runtime.openOptionsPage());
 
 // Back-button trap avoidance:
 // If the user clicks Back, the browser would try to revisit the blocked URL

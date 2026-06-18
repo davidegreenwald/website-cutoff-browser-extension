@@ -3,7 +3,10 @@
    centered-modal layout. Goal: a self-help reminder, not a punishment screen. */
 
 @layer elements {
-  html, body { height: 100%; }
+  html,
+  body {
+    height: 100%;
+  }
 
   body {
     display: flex;
@@ -22,6 +25,27 @@
 }
 
 @layer components {
+  /* Extension identity, pinned top-left so the user knows what stopped them.
+     A sibling of .card (not inside it) so the card stays viewport-centered. */
+  .brand {
+    position: fixed;
+    top: var(--space-5);
+    left: var(--space-5);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted);
+  }
+
+  .brand__icon {
+    display: block;
+  }
+
+  .brand__name {
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+
   /* Override the shared .card for the centered modal (keeps base bg + border). */
   .card {
     max-width: 520px;
@@ -29,12 +53,28 @@
     margin: 0;
     border-radius: var(--radius-xl);
     padding: 40px 44px var(--space-8);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 4%),
+      0 8px 24px rgb(0 0 0 / 6%);
   }
 
-  .card__lead { margin: 0 0 var(--space-3); font-size: var(--fs-lg); }
-  .card__meta { margin: 0 0 28px; color: var(--muted); font-size: var(--fs-md); }
-  .card__actions { margin-bottom: var(--space-6); }
+  .card__lead {
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-lg);
+  }
+
+  /* Bulleted facts (reset countdown + per-day limit). */
+  .card__facts {
+    margin: 0 0 28px;
+    padding-left: 1.25em; /* room for bullets */
+    color: var(--muted);
+    font-size: var(--fs-md);
+  }
+
+  .card__fact {
+    margin: 0 0 var(--space-1);
+  }
+
   .card__footnote {
     margin: 0;
     padding-top: var(--space-4);
