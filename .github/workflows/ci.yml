@@ -45,3 +45,8 @@ jobs:
       # Pure helpers: retention window, midnight split, analytics.
       - name: Unit tests
         run: npm test
+
+      # The Chrome target builds from the same source (cross-browser seam);
+      # this catches build-script or manifest.chrome.json breakage.
+      - name: Build Chrome package (sanity)
+        run: npm run package:chrome

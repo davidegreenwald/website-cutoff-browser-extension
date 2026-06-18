@@ -1,4 +1,4 @@
-# Domain Visit Limiter — Firefox extension
+# Domain Visit Limiter — Firefox & Chrome extension
 
 Tracks how many times you've arrived at a configured domain in a calendar day and redirects you to a "limit reached" page once you exceed your per-site limit.
 
@@ -10,13 +10,19 @@ Reflexive site-revisits. The "I'll just quickly check..." loop. This extension m
 
 ## Install
 
-### From the Firefox Add-ons store (recommended)
+One codebase, both browsers — Firefox blocks with `webRequest`, Chrome redirects with `tabs.update()` (see [Firefox vs Chrome](#firefox-vs-chrome)).
 
-Once the add-on is published on [addons.mozilla.org](https://addons.mozilla.org/) (AMO), install it like any other extension — search for it in the store or open its listing and click **Add to Firefox**. Firefox keeps it updated automatically.
+### From the Firefox Add-ons store (recommended for Firefox)
 
-> **Status:** the public AMO listing is set up by the maintainer (see [Publishing to AMO](#publishing-to-amo-maintainer)). Until then, use one of the manual paths below.
+Once the add-on is published on [addons.mozilla.org](https://addons.mozilla.org/) (AMO), install it like any other extension — search for it or open its listing and click **Add to Firefox**. Firefox keeps it updated automatically.
 
-The remaining paths are for development or private builds, in order of recommended-ness.
+### From the Chrome Web Store (recommended for Chrome)
+
+Once published on the [Chrome Web Store](https://chromewebstore.google.com/), open the listing and click **Add to Chrome**. Chrome keeps it updated automatically. **Requires Chrome 148+** (the code uses the native `browser.*` namespace).
+
+> **Status:** the public store listings are set up by the maintainer (see [Publishing](#publishing-maintainer)). Until then, use one of the manual paths below.
+
+The remaining paths are for development or private builds.
 
 ### A. Permanent install via self-signing (unlisted)
 
@@ -91,6 +97,20 @@ The extension stays loaded until you restart Firefox. Counts are stored in your 
 - **Firefox Developer Edition / Nightly**: `about:config` → set `xpinstall.signatures.required` to `false` → install the unsigned `.zip` (rename to `.xpi`) via `about:addons`. The setting is ignored in release Firefox.
 - **Firefox ESR + enterprise `policies.json`**: install unsigned `.xpi` via a [managed policy](https://mozilla.github.io/policy-templates/). Overkill for personal use.
 
+### Chrome (development / unpacked)
+
+Build the Chrome bundle, then load it unpacked:
+
+```bash
+npm run package:chrome   # → web-ext-artifacts/chrome/ (manifest.chrome.json becomes manifest.json)
+```
+
+In Chrome: `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `web-ext-artifacts/chrome/`. After changes, re-run the build and click the extension's **↻ reload**. Or run a scratch-profile Chromium with auto-reload:
+
+```bash
+npx --yes web-ext@latest run --target chromium --source-dir web-ext-artifacts/chrome
+```
+
 ### Validate the package
 
 Before signing or installing, run the checks (the same gate CI enforces — see
@@ -108,15 +128,17 @@ Expected: `errors 0 / warnings 0 / notices 0` from web-ext, and no JS/CSS/format
 To produce an unsigned `.zip` (for testing the package shape, not for installation):
 
 ```bash
-npx --yes web-ext@latest build
-# → web-ext-artifacts/<name>-<version>.zip
+npx --yes web-ext@latest build   # Firefox: web-ext-artifacts/<name>-<version>.zip
+npm run package:chrome           # Chrome:  web-ext-artifacts/chrome/
 ```
 
-## Publishing to AMO (maintainer)
+## Publishing (maintainer)
 
-This repo publishes to the **listed** (public store) channel. The first listing is created by hand; every release after that is automated by `.github/workflows/release.yml`.
+This repo publishes to both stores' **listed** (public) channels. The first listing in each store is created by hand; every release after that is automated by `.github/workflows/release.yml` (one tag publishes to both).
 
-### One-time setup
+### Firefox — addons.mozilla.org (AMO)
+
+#### One-time setup
 
 1. **AMO account + API credentials.** Sign in at <https://addons.mozilla.org/>, then generate credentials at <https://addons.mozilla.org/developers/addon/api/key/> → a `JWT issuer` and `JWT secret`. Keep them private.
 2. **First submission, by hand.** AMO can only *automate updates* to an existing listing — the initial listing must be created manually:
@@ -128,17 +150,30 @@ This repo publishes to the **listed** (public store) channel. The first listing 
    - `AMO_SIGN_KEY` = JWT issuer
    - `AMO_SIGN_SECRET` = JWT secret
 
+### Chrome — Chrome Web Store
+
+#### One-time setup
+
+1. **Developer account.** Register at the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/) — a one-time **$5** fee.
+2. **First submission, by hand.** Like AMO, the store API only *updates* an existing listing:
+   - `npm run package:chrome`, then zip it: `(cd web-ext-artifacts/chrome && zip -r ../chrome.zip .)`.
+   - In the dashboard, **Add new item** → upload `chrome.zip` → set listing details, **category** (Productivity), and screenshots. No privacy policy is required (no data leaves the browser). This locks the extension ID.
+3. **API credentials.** Follow the [chrome-webstore-upload-keys guide](https://github.com/fregante/chrome-webstore-upload-keys) to obtain a `client ID`, `client secret`, and `refresh token`.
+4. **GitHub secrets** (Settings → Secrets and variables → Actions):
+   - `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`
+   - `CWS_EXTENSION_ID` = the item ID from the dashboard URL
+
 ### Cutting a release
 
 ```bash
-# 1. Bump the version in BOTH manifest.json and package.json (must match; AMO
-#    rejects duplicate version numbers).
+# 1. Bump `version` in manifest.json, manifest.chrome.json, AND package.json
+#    (all three must match; both stores reject duplicate version numbers).
 # 2. Commit, then tag and push the tag:
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
-The tag push triggers `release.yml`: `web-ext lint --warnings-as-errors` → unit tests → `web-ext build` → `web-ext sign --channel=listed` (via [`kewisch/action-web-ext`](https://github.com/kewisch/action-web-ext), using the two secrets and `amo-metadata.json`) → a GitHub Release with the built `.zip` attached. Listed submissions enter AMO's async review queue (`approvalTimeout: 0`, so CI doesn't wait); Firefox distributes the update to users once review completes.
+The tag push triggers `release.yml`: lint + unit tests → `web-ext build` → `web-ext sign --channel=listed` (Firefox/AMO, via [`kewisch/action-web-ext`](https://github.com/kewisch/action-web-ext) + `amo-metadata.json`) → `npm run package:chrome` + `chrome-webstore-upload-cli upload --auto-publish` (Chrome, **skipped until the `CWS_*` secrets exist**) → a GitHub Release with both store packages attached. Both stores review asynchronously and distribute the update once approved.
 
 > For a private/unlisted build instead of a store release, use the manual `web-ext sign --channel=unlisted` flow in [Install → A](#a-permanent-install-via-self-signing-unlisted).
 
@@ -203,7 +238,7 @@ Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hi
 
 | Layer | File | Role |
 |---|---|---|
-| Manifest | `manifest.json` | MV3, event-page background, `<all_urls>` host permission, `webRequestBlocking`, `idle` |
+| Manifest | `manifest.json` / `manifest.chrome.json` | MV3. Firefox: event-page background, `webRequestBlocking`. Chrome: service-worker background, no `webRequest`. Both: `<all_urls>`, `webNavigation`, `idle`, `alarms` |
 | State | `background/settings.js` | Sites + limits + feature flags (`schemaVersion`) in `storage.local` |
 | State | `background/visit-log.js` | ISO-timestamp arrays per domain in `storage.local`; rolling 30-day retention; shared `todayKey`/`isWithinRetention` |
 | State | `background/time-log.js` | Active time as per-day **milliseconds** per domain in `storage.local`; rolling 30-day retention |
@@ -212,7 +247,8 @@ Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hi
 | Logic | `background/time-util.js` | Pure time helpers (midnight split); no browser deps (unit-tested) |
 | Engine | `background/time-tracker.js` | Idle-aware active-session state machine; sole writer of the time log |
 | Logic | `dashboard/analytics.js` | Pure aggregation over the visit + time logs (unit-tested) |
-| Listeners | `background/background.js` | `webRequest.onBeforeRequest` (block) + `webNavigation.onCommitted` (count); wires the time tracker and retention prune |
+| Logic | `background/blocker.js` | Cross-browser blocker seam: Firefox `webRequest.onBeforeRequest`, Chrome `tabs.update()`; shared block decision |
+| Listeners | `background/background.js` | `webNavigation.onCommitted` (count) + the blocker seam; service-worker cold-start guard; wires the time tracker and retention prune |
 | UI | `options/` | Configure sites, limits, and feature toggles |
 | UI | `blocked/` | The "limit reached" page |
 | UI | `popup/` | Toolbar at-a-glance counts |
@@ -226,11 +262,23 @@ Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hi
 
 `onBeforeRequest` is **read-only**. `onCommitted` is the **sole writer** of the visit log. This prevents double-counting on server-side redirects and keeps the blocking path fast.
 
+On **Chrome**, where blocking `webRequest` is unavailable, the blocker runs inside the same `onCommitted` handler via `background/blocker.js` (`tabs.update()`), still skipping the record for a blocked arrival so the counts match Firefox.
+
 Time tracking is a **separate** subsystem: `background/time-tracker.js` listens to `tabs`, `windows.onFocusChanged`, `idle.onStateChanged`, and a 1-minute alarm, and is the **sole writer of the time log**. It never touches the visit log or the blocking path, so the block-vs-count split is preserved.
 
 ## Firefox vs Chrome
 
-This extension is **Firefox-only**. It depends on `webRequestBlocking`, which Chrome MV3 restricts to enterprise-managed extensions. Firefox MV3 explicitly keeps it for all extensions ([Mozilla MV3 update, May 2024](https://blog.mozilla.org/addons/2024/05/13/manifest-v3-updates-in-firefox/)).
+One codebase ships to both browsers. The only browser-specific surface is the **blocker** (`background/blocker.js`), chosen at startup from the loaded manifest:
+
+| | Firefox | Chrome |
+|---|---|---|
+| Block mechanism | blocking `webRequest.onBeforeRequest` → redirect | `tabs.update()` redirect inside the `webNavigation.onCommitted` counter |
+| When it fires | pre-commit (request cancelled) | post-commit (committed nav redirected — a brief flash) |
+| Background | event page (`background.scripts`) | service worker (`background.service_worker`) |
+| Manifest | `manifest.json` | `manifest.chrome.json` (built into `web-ext-artifacts/chrome/`) |
+| Floor | `strict_min_version: 142` | `minimum_chrome_version: 148` (native `browser.*`) |
+
+Chrome MV3 restricts `webRequestBlocking` to enterprise-managed extensions, so Chrome can't reuse the Firefox blocker. `tabs.update()` works identically on both and reproduces the same "refresh/in-site is free, only re-arrival counts" model via the shared per-tab transition check, so Firefox keeps its pre-commit (no-flash) blocker unchanged ([Mozilla MV3 update, May 2024](https://blog.mozilla.org/addons/2024/05/13/manifest-v3-updates-in-firefox/)).
 
 ## Test matrix
 
@@ -260,7 +308,7 @@ Tab IDs in private windows are isolated from normal windows. For the extension t
 
 ## Out of scope
 
-Chrome compatibility · `storage.sync` (cross-device) · time-of-day windows · time-based blocking (active-time is analytics-only) · weekly/monthly limits · pin/password override · hour-of-day for active time (stored per day) · import/export · i18n · mobile Firefox UX.
+`storage.sync` (cross-device) · time-of-day windows · time-based blocking (active-time is analytics-only) · weekly/monthly limits · pin/password override · hour-of-day for active time (stored per day) · import/export · i18n · mobile browser UX · Chrome &lt; 148 (native `browser.*` floor).
 
 ## References
 

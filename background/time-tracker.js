@@ -163,14 +163,21 @@ browser.tabs.onActivated.addListener(() => _withSessionLock(_recompute));
 
 browser.tabs.onRemoved.addListener(() => _withSessionLock(_recompute));
 
-// Filter to URL changes only — avoids waking the event page for every
-// title/favicon/status change on every tab.
-browser.tabs.onUpdated.addListener(
-  (_tabId, changeInfo, tab) => {
-    if (changeInfo.url && tab && tab.active) _withSessionLock(_recompute);
-  },
-  { properties: ['url'] },
-);
+// Wake only on URL changes to an active tab. Firefox supports the
+// { properties: ['url'] } event filter, but Chrome's tabs.onUpdated does NOT
+// accept a filter and THROWS on the extra argument. Because this runs at
+// top-level module load, that throw would abort the whole background module
+// and silently kill every listener (counting + blocking included). So register
+// filtered where supported, and fall back to unfiltered with the same guard
+// applied in-callback.
+const _onTabUpdated = (_tabId, changeInfo, tab) => {
+  if (changeInfo.url && tab && tab.active) _withSessionLock(_recompute);
+};
+try {
+  browser.tabs.onUpdated.addListener(_onTabUpdated, { properties: ['url'] });
+} catch {
+  browser.tabs.onUpdated.addListener(_onTabUpdated);
+}
 
 let _focusDebounce = null;
 browser.windows.onFocusChanged.addListener(() => {

@@ -1,0 +1,110 @@
+// blocker.js — the cross-browser BLOCKER seam.
+//
+// One codebase, two interception mechanisms, chosen once at startup from the
+// loaded manifest's capabilities:
+//
+//   • Firefox — MV3 keeps blocking webRequest. Cancel an at-limit navigation
+//     pre-commit via webRequest.onBeforeRequest → { redirectUrl }. No flash.
+//   • Chrome — MV3 forbids blocking webRequest. Redirect the *committed*
+//     navigation via tabs.update() from inside the onCommitted counter. Brief
+//     flash of the real page; reuses the same per-tab transition logic.
+//
+// The block DECISION (decideBlock) is identical on both paths; only the
+// interception MECHANISM differs. background.js stays mechanism-agnostic: it
+// calls initBlocker() once and interceptNavigation() from the counter (a
+// no-op on the Firefox path, since blocked navigations never reach it there).
+
+import { resolveTrackedDomain, isExtensionUrl } from './domain-match.js';
+import { getTabDomain } from './tab-state.js';
+import { todayCount } from './visit-log.js';
+
+// 'webRequest' (Firefox) | 'tabsUpdate' (Chrome). Set in initBlocker().
+let _mode = 'tabsUpdate';
+let _getSettings = () => ({ sites: [] });
+let _ensureReady = async () => {};
+
+// Capability probe. Blocking webRequest is Firefox-only in MV3: the Chrome
+// manifest omits the webRequest / webRequestBlocking permissions, so
+// browser.webRequest is undefined there. Checking both the granted permission
+// and the API keeps the seam driven by the loaded manifest, not a UA guess.
+function canBlockWithWebRequest() {
+  try {
+    const perms = browser.runtime.getManifest().permissions || [];
+    return (
+      perms.includes('webRequestBlocking') &&
+      typeof browser.webRequest?.onBeforeRequest?.addListener === 'function'
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Shared block decision — reads tab-state + visit log, writes nothing. Returns
+// { domain, count, limit } when this navigation should be blocked, else null.
+// Mirrors the original onBeforeRequest checks exactly, so both paths agree.
+async function decideBlock(url, tabId) {
+  const settings = _getSettings();
+  if (!settings.sites.length) return null;
+  if (isExtensionUrl(url)) return null;
+
+  const newDomain = resolveTrackedDomain(url, settings.sites);
+  if (!newDomain) return null;
+
+  const currentDomain = await getTabDomain(tabId);
+  if (currentDomain === newDomain) return null; // refresh / in-site — never block
+
+  const site = settings.sites.find((s) => s.domain === newDomain);
+  const limit = site ? site.limit : Infinity;
+  const count = await todayCount(newDomain);
+
+  return count >= limit ? { domain: newDomain, count, limit } : null;
+}
+
+function blockedUrl({ domain, count, limit }) {
+  return (
+    browser.runtime.getURL('blocked/blocked.html') +
+    `?domain=${encodeURIComponent(domain)}` +
+    `&count=${count}` +
+    `&limit=${limit}`
+  );
+}
+
+// Firefox path: cancel + redirect pre-commit. Read-only w.r.t. logs/tab-state.
+function registerWebRequestBlocker() {
+  browser.webRequest.onBeforeRequest.addListener(
+    async (details) => {
+      if (details.tabId < 0) return; // no tab (e.g. background fetch)
+      await _ensureReady();
+      const hit = await decideBlock(details.url, details.tabId);
+      if (hit) return { redirectUrl: blockedUrl(hit) };
+    },
+    { urls: ['<all_urls>'], types: ['main_frame'] },
+    ['blocking'],
+  );
+}
+
+// Wire the blocker once. On Firefox this registers the webRequest listener; on
+// Chrome it only records the mode (blocking runs via interceptNavigation()).
+// Returns the chosen mode (handy for logging/tests).
+export function initBlocker({ getSettings, ensureReady } = {}) {
+  if (getSettings) _getSettings = getSettings;
+  if (ensureReady) _ensureReady = ensureReady;
+  _mode = canBlockWithWebRequest() ? 'webRequest' : 'tabsUpdate';
+  if (_mode === 'webRequest') registerWebRequestBlocker();
+  return _mode;
+}
+
+// Called by the onCommitted counter BEFORE it records a visit.
+//   • Firefox (webRequest mode): no-op → false. The blocked navigation was
+//     cancelled pre-commit and never reaches onCommitted.
+//   • Chrome (tabsUpdate mode): if this committed navigation is a fresh
+//     at-limit transition, redirect the tab to the blocked page and return
+//     true so the caller skips recording (a blocked arrival must not count).
+export async function interceptNavigation(details) {
+  if (_mode !== 'tabsUpdate') return false;
+  if (details.tabId < 0) return false;
+  const hit = await decideBlock(details.url, details.tabId);
+  if (!hit) return false;
+  await browser.tabs.update(details.tabId, { url: blockedUrl(hit) });
+  return true;
+}

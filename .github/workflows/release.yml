@@ -1,15 +1,21 @@
 name: Release
 
-# Tag-triggered release to the AMO **listed** channel.
+# Tag-triggered release to the Firefox AMO **listed** channel and the Chrome
+# Web Store. The Chrome step is skipped until its secrets are set, so the
+# Firefox release works on its own first.
 #
-# Prerequisites (one-time, done by hand — see README "Publishing to AMO"):
-#   1. The add-on listing already exists on AMO (first submission is manual).
-#   2. Repo secrets AMO_SIGN_KEY (JWT issuer) and AMO_SIGN_SECRET (JWT secret)
-#      are set under Settings → Secrets and variables → Actions.
+# Prerequisites (one-time, done by hand — see README "Publishing"):
+#   1. Listings already exist on AMO and the Chrome Web Store (first submission
+#      to each store is manual).
+#   2. Repo secrets under Settings → Secrets and variables → Actions:
+#        Firefox: AMO_SIGN_KEY (JWT issuer), AMO_SIGN_SECRET (JWT secret)
+#        Chrome:  CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN,
+#                 CWS_EXTENSION_ID
 #
-# Per release: bump `version` in manifest.json (+ package.json), commit, then:
+# Per release: bump `version` in manifest.json, manifest.chrome.json, AND
+# package.json (all three must match), commit, then:
 #   git tag vX.Y.Z && git push origin vX.Y.Z
-# AMO rejects duplicate version numbers, so each tag must be a new version.
+# Both stores reject duplicate version numbers, so each tag must be a new version.
 
 on:
   push:
@@ -77,10 +83,38 @@ jobs:
           metaDataFile: amo-metadata.json
           approvalTimeout: 0
 
-      # Record the release on GitHub with the built .zip attached (the signed
-      # store build lives on AMO; this is a source-of-record convenience).
+      # ── Chrome Web Store (listed) ────────────────────────────────────────
+      # Build the Chrome bundle from the same source and zip it for upload.
+      - name: Build Chrome package
+        run: |
+          npm run package:chrome
+          (cd web-ext-artifacts/chrome && zip -qr ../chrome.zip .)
+
+      # Skipped until the CWS secrets exist, so the Firefox release can ship
+      # before the Chrome listing is set up. --auto-publish submits to review.
+      - name: Publish to Chrome Web Store
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        if: ${{ env.CWS_CLIENT_ID != '' }}
+        run: |
+          npx --yes chrome-webstore-upload-cli@3 upload \
+            --source web-ext-artifacts/chrome.zip \
+            --extension-id "$CWS_EXTENSION_ID" \
+            --client-id "$CWS_CLIENT_ID" \
+            --client-secret "$CWS_CLIENT_SECRET" \
+            --refresh-token "$CWS_REFRESH_TOKEN" \
+            --auto-publish
+
+      # Record the release on GitHub with both store packages attached (the
+      # signed builds live on AMO + the Chrome Web Store; this is a
+      # source-of-record convenience).
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.build.outputs.target }}
+          files: |
+            ${{ steps.build.outputs.target }}
+            web-ext-artifacts/chrome.zip
           generate_release_notes: true
