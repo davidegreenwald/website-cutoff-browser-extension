@@ -29,7 +29,7 @@ export function lastNDayKeys(range, now = new Date()) {
 // Map of dayKey → visit count for one domain's ISO-timestamp array.
 function visitsByDay(arr) {
   const m = new Map();
-  for (const ts of (arr || [])) {
+  for (const ts of arr || []) {
     const d = new Date(ts);
     if (isNaN(d.getTime())) continue;
     const k = todayKey(d);
@@ -40,12 +40,18 @@ function visitsByDay(arr) {
 
 // Per-domain rollup for the summary table + bar charts. One row per site, in
 // the given sites order. → [{ domain, visits, seconds }]
-export function summaryByDomain(visitLog, timeLog, sites, range, now = new Date()) {
+export function summaryByDomain(
+  visitLog,
+  timeLog,
+  sites,
+  range,
+  now = new Date(),
+) {
   const keys = lastNDayKeys(range, now);
   const keySet = new Set(keys);
   return (sites || []).map(({ domain }) => {
     let visits = 0;
-    for (const ts of (visitLog[domain] || [])) {
+    for (const ts of visitLog[domain] || []) {
       const d = new Date(ts);
       if (!isNaN(d.getTime()) && keySet.has(todayKey(d))) visits++;
     }
@@ -58,11 +64,17 @@ export function summaryByDomain(visitLog, timeLog, sites, range, now = new Date(
 
 // Daily series for ONE domain. → [{ date, visits, seconds }] oldest-first,
 // length === range, zero-filled.
-export function dailySeriesForDomain(visitLog, timeLog, domain, range, now = new Date()) {
+export function dailySeriesForDomain(
+  visitLog,
+  timeLog,
+  domain,
+  range,
+  now = new Date(),
+) {
   const keys = lastNDayKeys(range, now);
   const vmap = visitsByDay(visitLog[domain]);
   const dayMap = timeLog[domain] || {};
-  return keys.map(date => ({
+  return keys.map((date) => ({
     date,
     visits: vmap.get(date) || 0,
     seconds: Math.floor((dayMap[date] || 0) / 1000),
@@ -70,12 +82,19 @@ export function dailySeriesForDomain(visitLog, timeLog, domain, range, now = new
 }
 
 // Daily series summed across ALL configured domains. Same shape/length as above.
-export function dailySeriesOverall(visitLog, timeLog, sites, range, now = new Date()) {
+export function dailySeriesOverall(
+  visitLog,
+  timeLog,
+  sites,
+  range,
+  now = new Date(),
+) {
   const keys = lastNDayKeys(range, now);
-  const domains = (sites || []).map(s => s.domain);
-  const vmaps = domains.map(domain => visitsByDay(visitLog[domain]));
-  return keys.map(date => {
-    let visits = 0, ms = 0;
+  const domains = (sites || []).map((s) => s.domain);
+  const vmaps = domains.map((domain) => visitsByDay(visitLog[domain]));
+  return keys.map((date) => {
+    let visits = 0,
+      ms = 0;
     domains.forEach((domain, i) => {
       visits += vmaps[i].get(date) || 0;
       ms += (timeLog[domain] || {})[date] || 0;
@@ -88,7 +107,9 @@ export function dailySeriesOverall(visitLog, timeLog, sites, range, now = new Da
 // activeDays = days with any visit or any time.
 export function totals(visitLog, timeLog, sites, range, now = new Date()) {
   const series = dailySeriesOverall(visitLog, timeLog, sites, range, now);
-  let totalVisits = 0, totalSeconds = 0, activeDays = 0;
+  let totalVisits = 0,
+    totalSeconds = 0,
+    activeDays = 0;
   for (const d of series) {
     totalVisits += d.visits;
     totalSeconds += d.seconds;
@@ -107,10 +128,13 @@ export function totals(visitLog, timeLog, sites, range, now = new Date()) {
 // { date, ... } or null when the range is empty).
 export function busiestDay(visitLog, timeLog, sites, range, now = new Date()) {
   const series = dailySeriesOverall(visitLog, timeLog, sites, range, now);
-  let byVisits = null, byTime = null;
+  let byVisits = null,
+    byTime = null;
   for (const d of series) {
-    if (d.visits > 0 && (!byVisits || d.visits > byVisits.visits)) byVisits = { date: d.date, visits: d.visits };
-    if (d.seconds > 0 && (!byTime || d.seconds > byTime.seconds)) byTime = { date: d.date, seconds: d.seconds };
+    if (d.visits > 0 && (!byVisits || d.visits > byVisits.visits))
+      byVisits = { date: d.date, visits: d.visits };
+    if (d.seconds > 0 && (!byTime || d.seconds > byTime.seconds))
+      byTime = { date: d.date, seconds: d.seconds };
   }
   return { byVisits, byTime };
 }
@@ -119,8 +143,8 @@ export function busiestDay(visitLog, timeLog, sites, range, now = new Date()) {
 export function hourOfDayVisits(visitLog, sites, range, now = new Date()) {
   const keySet = new Set(lastNDayKeys(range, now));
   const hours = new Array(24).fill(0);
-  for (const { domain } of (sites || [])) {
-    for (const ts of (visitLog[domain] || [])) {
+  for (const { domain } of sites || []) {
+    for (const ts of visitLog[domain] || []) {
       const d = new Date(ts);
       if (isNaN(d.getTime()) || !keySet.has(todayKey(d))) continue;
       hours[d.getHours()]++;

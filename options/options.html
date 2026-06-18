@@ -1,87 +1,147 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Visit Limiter — Options</title>
-  <link rel="stylesheet" href="../styles/base.css">
-  <link rel="stylesheet" href="options.css">
-</head>
-<body>
-  <main class="wrap">
-    <header class="masthead">
-      <h1>Visit Limiter</h1>
-      <p class="lede">Add domains you want to limit, and set how many times you can visit each one per day. Visits reset at local midnight.</p>
-    </header>
+  <head>
+    <meta charset="utf-8" />
+    <title>Visit Limiter — Options</title>
+    <link rel="stylesheet" href="../styles/base.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="masthead">
+        <h1>Visit Limiter</h1>
+        <p class="lede">
+          Add domains you want to limit, and set how many times you can visit
+          each one per day. Visits reset at local midnight.
+        </p>
+      </header>
 
-    <section class="card">
-      <h2>Tracked sites</h2>
-      <table id="sites" class="site-table">
-        <thead>
-          <tr>
-            <th class="site-table__col site-table__col--domain">Domain</th>
-            <th class="site-table__col site-table__col--limit">Daily limit</th>
-            <th class="site-table__col site-table__col--count">Today</th>
-            <th class="site-table__col site-table__col--actions"></th>
-          </tr>
-        </thead>
-        <tbody id="sites-body">
-          <!-- rendered by options.js -->
-        </tbody>
-      </table>
-      <p id="empty" class="empty" hidden>No sites yet. Add one below.</p>
-    </section>
+      <section class="card">
+        <h2>Tracked sites</h2>
+        <table id="sites" class="site-table">
+          <thead>
+            <tr>
+              <th class="site-table__col site-table__col--domain">Domain</th>
+              <th class="site-table__col site-table__col--limit">
+                Daily limit
+              </th>
+              <th class="site-table__col site-table__col--count">Today</th>
+              <th class="site-table__col site-table__col--actions"></th>
+            </tr>
+          </thead>
+          <tbody id="sites-body">
+            <!-- rendered by options.js -->
+          </tbody>
+        </table>
+        <p id="empty" class="empty" hidden>No sites yet. Add one below.</p>
+      </section>
 
-    <section class="card">
-      <h2>Add a site</h2>
-      <form id="add-site" class="field-grid" autocomplete="off">
-        <label class="field">
-          <span class="field__label">Domain</span>
-          <input name="domain" type="text" class="control field__input" placeholder="reddit.com" required pattern="[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}">
-        </label>
-        <label class="field">
-          <span class="field__label">Daily limit</span>
-          <input name="limit" type="number" class="control field__input" min="1" max="999" value="3" required>
-        </label>
-        <button type="submit" class="button">Add</button>
-      </form>
-      <p id="error" class="form-error" role="alert" aria-live="polite"></p>
-    </section>
+      <section class="card">
+        <h2>Add a site</h2>
+        <form id="add-site" class="field-grid" autocomplete="off">
+          <label class="field">
+            <span class="field__label">Domain</span>
+            <input
+              name="domain"
+              type="text"
+              class="control field__input"
+              placeholder="reddit.com"
+              required
+              pattern="[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}"
+            />
+          </label>
+          <label class="field">
+            <span class="field__label">Daily limit</span>
+            <input
+              name="limit"
+              type="number"
+              class="control field__input"
+              min="1"
+              max="999"
+              value="3"
+              required
+            />
+          </label>
+          <button type="submit" class="button">Add</button>
+        </form>
+        <p id="error" class="form-error" role="alert" aria-live="polite"></p>
+      </section>
 
-    <section class="card">
-      <h2>Visit Statistics</h2>
-      <p class="card__sub">All statistics data is only stored locally.</p>
-      <div class="toggle">
-        <input type="checkbox" id="toggle-show-dashboard" class="toggle__input" aria-describedby="hint-show-dashboard">
-        <div class="toggle__body">
-          <label for="toggle-show-dashboard" class="toggle__label">Show statistics dashboard</label>
-          <p id="hint-show-dashboard" class="toggle__hint">Shows the “View statistics” links in the toolbar popup and here.</p>
+      <section class="card">
+        <h2>Visit Statistics</h2>
+        <p class="card__sub">All statistics data is only stored locally.</p>
+        <div class="toggle">
+          <input
+            type="checkbox"
+            id="toggle-show-dashboard"
+            class="toggle__input"
+            aria-describedby="hint-show-dashboard"
+          />
+          <div class="toggle__body">
+            <label for="toggle-show-dashboard" class="toggle__label"
+              >Show statistics dashboard</label
+            >
+            <p id="hint-show-dashboard" class="toggle__hint">
+              Shows the “View statistics” links in the toolbar popup and here.
+            </p>
+          </div>
         </div>
-      </div>
-      <div class="toggle">
-        <input type="checkbox" id="toggle-retain-history" class="toggle__input" aria-describedby="hint-retain-history">
-        <div class="toggle__body">
-          <label for="toggle-retain-history" class="toggle__label">Keep 30-day history &amp; analytics</label>
-          <p id="hint-retain-history" class="toggle__hint">Retains visits and active time for 30 days to power the dashboard. When off, only today is kept.</p>
+        <div class="toggle">
+          <input
+            type="checkbox"
+            id="toggle-retain-history"
+            class="toggle__input"
+            aria-describedby="hint-retain-history"
+          />
+          <div class="toggle__body">
+            <label for="toggle-retain-history" class="toggle__label"
+              >Keep 30-day history &amp; analytics</label
+            >
+            <p id="hint-retain-history" class="toggle__hint">
+              Retains visits and active time for 30 days to power the dashboard.
+              When off, only today is kept.
+            </p>
+          </div>
         </div>
-      </div>
-      <div class="toggle">
-        <input type="checkbox" id="toggle-track-time" class="toggle__input" aria-describedby="hint-track-time">
-        <div class="toggle__body">
-          <label for="toggle-track-time" class="toggle__label">Track active time on these sites</label>
-          <p id="hint-track-time" class="toggle__hint">Records how long each tracked site is the focused tab while you're active (not idle).</p>
+        <div class="toggle">
+          <input
+            type="checkbox"
+            id="toggle-track-time"
+            class="toggle__input"
+            aria-describedby="hint-track-time"
+          />
+          <div class="toggle__body">
+            <label for="toggle-track-time" class="toggle__label"
+              >Track active time on these sites</label
+            >
+            <p id="hint-track-time" class="toggle__hint">
+              Records how long each tracked site is the focused tab while you're
+              active (not idle).
+            </p>
+          </div>
         </div>
-      </div>
-      <button type="button" id="open-dashboard" class="button button--outline mt-4" hidden>View statistics →</button>
-    </section>
+        <button
+          type="button"
+          id="open-dashboard"
+          class="button button--outline mt-4"
+          hidden
+        >
+          View statistics →
+        </button>
+      </section>
 
-    <section class="card">
-      <h2>Danger zone</h2>
-      <button id="clear-today" type="button" class="button button--danger">Clear today's counts</button>
-      <p class="hint">Resets all counters to zero for today, but keeps your site list.</p>
-    </section>
+      <section class="card">
+        <h2>Danger zone</h2>
+        <button id="clear-today" type="button" class="button button--danger">
+          Clear today's counts
+        </button>
+        <p class="hint">
+          Resets all counters to zero for today, but keeps your site list.
+        </p>
+      </section>
 
-    <p id="status" class="status" aria-live="polite"></p>
-  </main>
-  <script src="options.js"></script>
-</body>
+      <p id="status" class="status" aria-live="polite"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
 </html>

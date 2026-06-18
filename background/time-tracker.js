@@ -24,15 +24,20 @@
 // the event page restarts (MV3 requirement). They read the injected settings
 // getter lazily, so registration does not depend on init order.
 
-import { splitAcrossDays, decideActiveDomain, creditableInterval, UNKNOWN } from './time-util.js';
+import {
+  splitAcrossDays,
+  decideActiveDomain,
+  creditableInterval,
+  UNKNOWN,
+} from './time-util.js';
 import { addTime } from './time-log.js';
 
-const IDLE_INTERVAL_SEC = 15;                       // idle detection threshold (min allowed)
+const IDLE_INTERVAL_SEC = 15; // idle detection threshold (min allowed)
 const IDLE_INTERVAL_MS = IDLE_INTERVAL_SEC * 1000;
-const HEARTBEAT_MS = 60 * 1000;                     // checkpoint cadence (alarms floor at 1 min)
+const HEARTBEAT_MS = 60 * 1000; // checkpoint cadence (alarms floor at 1 min)
 const HEARTBEAT_ALARM = 'time-heartbeat';
-const FOCUS_DEBOUNCE_MS = 250;                      // collapse the NONE→id focus double-fire
-const MIN_SEGMENT_MS = 2000;                        // discard sub-2s slivers
+const FOCUS_DEBOUNCE_MS = 250; // collapse the NONE→id focus double-fire
+const MIN_SEGMENT_MS = 2000; // discard sub-2s slivers
 // A span longer than one heartbeat cycle (+ idle slack) means the page was
 // suspended without an idle signal → unverifiable, credited as nothing.
 const MAX_VERIFIED_MS = HEARTBEAT_MS + IDLE_INTERVAL_MS;
@@ -68,15 +73,18 @@ async function _syncHeartbeat() {
   try {
     const on = _getSettings().trackTime !== false;
     const existing = await browser.alarms.get(HEARTBEAT_ALARM);
-    if (on && !existing) await browser.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
+    if (on && !existing)
+      await browser.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
     else if (!on && existing) await browser.alarms.clear(HEARTBEAT_ALARM);
-  } catch { /* alarms unavailable — non-fatal; transitions still credit on stop */ }
+  } catch {
+    /* alarms unavailable — non-fatal; transitions still credit on stop */
+  }
 }
 
 // ── Active-domain resolution (fully live; never trusts stale state) ───────
 async function _activeTrackedDomain() {
   const s = _getSettings();
-  if (s.trackTime === false) return null;            // cheap gate — skip API work
+  if (s.trackTime === false) return null; // cheap gate — skip API work
   const [idleState, lastWin] = await Promise.all([
     browser.idle.queryState(IDLE_INTERVAL_SEC),
     browser.windows.getLastFocused().catch(() => null),
@@ -89,19 +97,25 @@ async function _activeTrackedDomain() {
     activeTabUrl = tab ? (tab.url ?? '') : null;
   }
   return decideActiveDomain({
-    trackTime: s.trackTime, idleState, windowFocused, windowId,
-    windowIdNone: browser.windows.WINDOW_ID_NONE, activeTabUrl, sites: s.sites,
+    trackTime: s.trackTime,
+    idleState,
+    windowFocused,
+    windowId,
+    windowIdNone: browser.windows.WINDOW_ID_NONE,
+    activeTabUrl,
+    sites: s.sites,
   });
 }
 
 // ── Session state machine (call only inside _withSessionLock) ─────────────
 async function _recompute() {
   const want = await _activeTrackedDomain();
-  if (want === UNKNOWN) return;                       // ambiguous → leave session as-is
-  const { activeSession = null } = await browser.storage.session.get('activeSession');
+  if (want === UNKNOWN) return; // ambiguous → leave session as-is
+  const { activeSession = null } =
+    await browser.storage.session.get('activeSession');
   const have = activeSession ? activeSession.domain : null;
-  if (want === have) return;                          // no change (incl. both null)
-  const now = Date.now();                             // one clock read: credit-end == new start
+  if (want === have) return; // no change (incl. both null)
+  const now = Date.now(); // one clock read: credit-end == new start
   if (have !== null) await _credit(activeSession, now);
   await browser.storage.session.set({
     activeSession: want !== null ? { domain: want, startMs: now } : null,
@@ -110,7 +124,8 @@ async function _recompute() {
 
 // Credit a finished/checkpointed session up to asOfMs, then clear it.
 async function _stopAsOf(asOfMs) {
-  const { activeSession = null } = await browser.storage.session.get('activeSession');
+  const { activeSession = null } =
+    await browser.storage.session.get('activeSession');
   if (!activeSession) return;
   await _credit(activeSession, asOfMs);
   await browser.storage.session.set({ activeSession: null });
@@ -120,7 +135,8 @@ async function _stopAsOf(asOfMs) {
 // local days. Gap/sliver filtering lives in the pure creditableInterval.
 async function _credit(session, nowMs) {
   const iv = creditableInterval(session.startMs, nowMs, {
-    maxVerifiedMs: MAX_VERIFIED_MS, minSegmentMs: MIN_SEGMENT_MS,
+    maxVerifiedMs: MAX_VERIFIED_MS,
+    minSegmentMs: MIN_SEGMENT_MS,
   });
   if (!iv) return;
   for (const [dayKey, ms] of splitAcrossDays(iv.start, iv.end)) {
@@ -138,7 +154,7 @@ async function _heartbeat() {
 let _lock = Promise.resolve();
 function _withSessionLock(fn) {
   const next = _lock.then(fn, fn);
-  _lock = next.catch(() => {});   // keep the chain alive even if fn throws
+  _lock = next.catch(() => {}); // keep the chain alive even if fn throws
   return next;
 }
 
@@ -149,9 +165,12 @@ browser.tabs.onRemoved.addListener(() => _withSessionLock(_recompute));
 
 // Filter to URL changes only — avoids waking the event page for every
 // title/favicon/status change on every tab.
-browser.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (changeInfo.url && tab && tab.active) _withSessionLock(_recompute);
-}, { properties: ['url'] });
+browser.tabs.onUpdated.addListener(
+  (_tabId, changeInfo, tab) => {
+    if (changeInfo.url && tab && tab.active) _withSessionLock(_recompute);
+  },
+  { properties: ['url'] },
+);
 
 let _focusDebounce = null;
 browser.windows.onFocusChanged.addListener(() => {
@@ -165,7 +184,7 @@ browser.windows.onFocusChanged.addListener(() => {
 
 browser.idle.onStateChanged.addListener((newState) => {
   if (newState === 'active') {
-    _withSessionLock(_recompute);                    // user returned → maybe reopen
+    _withSessionLock(_recompute); // user returned → maybe reopen
   } else {
     // Idle/locked fires after the detection threshold of no input, so the active
     // period really ended ~IDLE_INTERVAL_MS ago — trim that off the credit.
@@ -182,5 +201,7 @@ browser.alarms.onAlarm.addListener((a) => {
 // (e.g. on crash). The guard keeps module load from throwing where it's missing;
 // the 1-minute heartbeat is the real worst-case bound on lost time.
 if (browser.runtime.onSuspend) {
-  browser.runtime.onSuspend.addListener(() => { _withSessionLock(() => _stopAsOf(Date.now())); });
+  browser.runtime.onSuspend.addListener(() => {
+    _withSessionLock(() => _stopAsOf(Date.now()));
+  });
 }

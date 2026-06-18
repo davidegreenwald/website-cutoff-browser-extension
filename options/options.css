@@ -4,7 +4,10 @@
 
 @layer components {
   /* ── Tracked-sites table ────────────────────────────────────────────── */
-  .site-table { width: 100%; border-collapse: collapse; }
+  .site-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
 
   .site-table__col,
   .site-table__cell {
@@ -13,6 +16,7 @@
     text-align: left;
     vertical-align: middle;
   }
+
   .site-table__col {
     font-size: var(--fs-xs);
     text-transform: uppercase;
@@ -20,20 +24,48 @@
     color: var(--muted);
     font-weight: 600;
   }
-  .site-table__col--domain { width: 50%; }
-  .site-table__col--limit { width: 18%; }
-  .site-table__col--count { width: 18%; }
+
+  .site-table__col--domain {
+    width: 50%;
+  }
+
+  .site-table__col--limit {
+    width: 18%;
+  }
+
+  .site-table__col--count {
+    width: 18%;
+  }
+
   .site-table__col--actions,
-  .site-table__cell--actions { width: 14%; text-align: right; }
+  .site-table__cell--actions {
+    width: 14%;
+    text-align: right;
+  }
 
-  .site-table__cell--count { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .site-table__cell--count.site-table__cell--at-limit { color: var(--danger); font-weight: 600; }
+  .site-table__cell--count {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
 
-  .site-table__row:hover { background: var(--hover); }
-  .site-table__row:last-child .site-table__cell { border-bottom: none; }
+  .site-table__cell--count.site-table__cell--at-limit {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .site-table__row:hover {
+    background: var(--hover);
+  }
+
+  .site-table__row:last-child .site-table__cell {
+    border-bottom: none;
+  }
 
   /* The inline daily-limit editor (a .control number input inside the cell). */
-  .site-table__cell--limit .control { width: 70px; text-align: right; }
+  .site-table__cell--limit .control {
+    width: 70px;
+    text-align: right;
+  }
 
   /* ── Add-a-site form ────────────────────────────────────────────────── */
   .field-grid {
@@ -42,14 +74,24 @@
     gap: var(--space-3);
     align-items: end;
   }
-  .field { display: flex; flex-direction: column; gap: var(--space-1); }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
   .field__label {
     font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
   }
-  .field__input { width: 100%; max-width: 100%; }
+
+  .field__input {
+    width: 100%;
+    max-width: 100%;
+  }
 
   .form-error {
     margin: var(--space-2) 0 0;
@@ -59,10 +101,23 @@
   }
 
   /* ── Feature toggles ────────────────────────────────────────────────── */
-  .card__sub { margin: -4px 0 var(--space-4); color: var(--muted); font-size: var(--fs-sm); }
+  .card__sub {
+    margin: -4px 0 var(--space-4);
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
 
-  .toggle { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; }
-  .toggle:last-of-type { margin-bottom: 0; }
+  .toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 14px;
+  }
+
+  .toggle:last-of-type {
+    margin-bottom: 0;
+  }
+
   .toggle__input {
     width: 16px;
     height: 16px;
@@ -71,7 +126,20 @@
     accent-color: var(--accent);
     cursor: pointer;
   }
-  .toggle__body { display: flex; flex-direction: column; }
-  .toggle__label { font-weight: 500; cursor: pointer; }
-  .toggle__hint { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--fs-sm); }
+
+  .toggle__body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .toggle__label {
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .toggle__hint {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
 }

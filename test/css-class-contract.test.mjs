@@ -38,21 +38,32 @@ const JS = [
 // Intentional BEM modifier classes that carry no CSS rule of their own — the
 // element is fully styled by its block / sibling-modifier classes; the marker
 // just records which column/series it belongs to.
-const MARKERS = new Set(['chart--bar', 'chart--heatmap', 'site-table__cell--domain']);
+const MARKERS = new Set([
+  'chart--bar',
+  'chart--heatmap',
+  'site-table__cell--domain',
+]);
 
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 function definedClasses() {
   const set = new Set();
   for (const f of CSS) {
-    for (const m of stripComments(read(f)).matchAll(/\.([a-zA-Z][\w-]*)/g)) set.add(m[1]);
+    for (const m of stripComments(read(f)).matchAll(/\.([a-zA-Z][\w-]*)/g))
+      set.add(m[1]);
   }
   return set;
 }
 
 function usedClasses() {
   const set = new Set();
-  const add = (str) => str.trim().split(/\s+/).forEach((c) => { if (c) set.add(c); });
+  const add = (str) =>
+    str
+      .trim()
+      .split(/\s+/)
+      .forEach((c) => {
+        if (c) set.add(c);
+      });
 
   for (const f of HTML) {
     for (const m of read(f).matchAll(/class="([^"]+)"/g)) add(m[1]);
@@ -65,11 +76,17 @@ function usedClasses() {
       for (const lit of m[1].matchAll(/'([^']*)'/g)) add(lit[1]);
     }
     // classList.add/remove/toggle('x')
-    for (const m of js.matchAll(/classList\.(?:add|remove|toggle)\(\s*'([^']+)'/g)) set.add(m[1]);
+    for (const m of js.matchAll(
+      /classList\.(?:add|remove|toggle)\(\s*'([^']+)'/g,
+    ))
+      set.add(m[1]);
     // charts.js svgEl(tag, { class: 'a b' })
     for (const m of js.matchAll(/\bclass:\s*'([^']+)'/g)) add(m[1]);
     // querySelector('.x…') / querySelectorAll('.x[…]') — first class token
-    for (const m of js.matchAll(/querySelector(?:All)?\(\s*'\.([a-zA-Z][\w-]*)/g)) set.add(m[1]);
+    for (const m of js.matchAll(
+      /querySelector(?:All)?\(\s*'\.([a-zA-Z][\w-]*)/g,
+    ))
+      set.add(m[1]);
   }
   return set;
 }
@@ -79,17 +96,28 @@ test('every class used in HTML/JS resolves to a CSS rule (no CSS↔JS drift)', (
   const missing = [...usedClasses()]
     .filter((c) => !defined.has(c) && !MARKERS.has(c))
     .sort();
-  assert.deepEqual(missing, [], `used but undefined in CSS: ${missing.join(', ')}`);
+  assert.deepEqual(
+    missing,
+    [],
+    `used but undefined in CSS: ${missing.join(', ')}`,
+  );
 });
 
 test('no stylesheet selects by id (#id) — classes only', () => {
   const offenders = [];
   for (const f of CSS) {
-    stripComments(read(f)).split('\n').forEach((line, i) => {
-      const brace = line.indexOf('{');
-      if (brace === -1) return;                 // not a selector line
-      if (/#[a-zA-Z]/.test(line.slice(0, brace))) offenders.push(`${f}:${i + 1}  ${line.trim()}`);
-    });
+    stripComments(read(f))
+      .split('\n')
+      .forEach((line, i) => {
+        const brace = line.indexOf('{');
+        if (brace === -1) return; // not a selector line
+        if (/#[a-zA-Z]/.test(line.slice(0, brace)))
+          offenders.push(`${f}:${i + 1}  ${line.trim()}`);
+      });
   }
-  assert.deepEqual(offenders, [], `id selectors found:\n${offenders.join('\n')}`);
+  assert.deepEqual(
+    offenders,
+    [],
+    `id selectors found:\n${offenders.join('\n')}`,
+  );
 });

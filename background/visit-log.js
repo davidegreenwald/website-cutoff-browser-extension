@@ -19,7 +19,11 @@ export const RETENTION_DAYS = 30;
 // timezone/DST math is done on the keys themselves; the window bounds are
 // derived with calendar-date arithmetic (setDate), which is DST-safe.
 // `now` is injectable for testing.
-export function isWithinRetention(dayKey, days = RETENTION_DAYS, now = new Date()) {
+export function isWithinRetention(
+  dayKey,
+  days = RETENTION_DAYS,
+  now = new Date(),
+) {
   const lower = new Date(now);
   lower.setHours(0, 0, 0, 0);
   lower.setDate(lower.getDate() - (days - 1));
@@ -56,12 +60,15 @@ export async function pruneOldDays(days = RETENTION_DAYS) {
   let changed = false;
   for (const d of Object.keys(visitLog)) {
     const before = visitLog[d].length;
-    visitLog[d] = visitLog[d].filter(ts => {
+    visitLog[d] = visitLog[d].filter((ts) => {
       const dt = new Date(ts);
       return !isNaN(dt.getTime()) && isWithinRetention(todayKey(dt), days);
     });
     if (visitLog[d].length !== before) changed = true;
-    if (visitLog[d].length === 0) { delete visitLog[d]; changed = true; }
+    if (visitLog[d].length === 0) {
+      delete visitLog[d];
+      changed = true;
+    }
   }
   if (changed) await browser.storage.local.set({ visitLog });
 }
@@ -72,8 +79,11 @@ const _locks = new Map();
 function _withDomainLock(domain, fn) {
   const prev = _locks.get(domain) || Promise.resolve();
   const next = prev.then(fn, fn);
-  _locks.set(domain, next.finally(() => {
-    if (_locks.get(domain) === next) _locks.delete(domain);
-  }));
+  _locks.set(
+    domain,
+    next.finally(() => {
+      if (_locks.get(domain) === next) _locks.delete(domain);
+    }),
+  );
   return next;
 }

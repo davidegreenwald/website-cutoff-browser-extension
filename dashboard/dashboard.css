@@ -4,7 +4,9 @@
    inline-SVG chart styling (consumed by charts.js), and the trend controls. */
 
 @layer components {
-  .masthead { margin-bottom: var(--space-6); }
+  .masthead {
+    margin-bottom: var(--space-6);
+  }
 
   /* ── Segmented control (date range + trend metric) ──────────────────── */
   .segmented {
@@ -15,6 +17,7 @@
     border-radius: var(--radius-md);
     background: var(--card);
   }
+
   .segmented__btn {
     font: inherit;
     background: transparent;
@@ -24,10 +27,24 @@
     border-radius: var(--radius);
     cursor: pointer;
   }
-  .segmented__btn:hover { background: var(--hover); }
-  .segmented__btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-  .segmented__btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .segmented__btn:disabled:hover { background: transparent; }
+
+  .segmented__btn:hover {
+    background: var(--hover);
+  }
+
+  .segmented__btn[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .segmented__btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .segmented__btn:disabled:hover {
+    background: transparent;
+  }
 
   /* ── Summary stat cards ─────────────────────────────────────────────── */
   .stat-grid {
@@ -35,34 +52,69 @@
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: var(--space-3);
   }
+
   .stat {
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 14px var(--space-4);
   }
+
   .stat__key {
     font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--muted);
   }
+
   .stat__value {
     margin-top: var(--space-1);
     font-size: var(--fs-stat);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .stat__sub { margin-top: 2px; font-size: var(--fs-xs); color: var(--muted); }
+
+  .stat__sub {
+    margin-top: 2px;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
 
   /* ── Charts (inline SVG built by charts.js) ─────────────────────────── */
-  .chart-wrap { margin-top: var(--space-1); }
-  .chart { display: block; max-width: 100%; }
-  .chart__label { fill: var(--chart-text); font-size: 12px; }
-  .chart__value { fill: var(--chart-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .chart__bar { fill: var(--chart-bar); }
-  .chart__bar:focus { outline: 2px solid var(--fg); outline-offset: 1px; }
-  .chart--line:focus { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .chart-wrap {
+    margin-top: var(--space-1);
+  }
+
+  .chart {
+    display: block;
+    max-width: 100%;
+  }
+
+  .chart__label {
+    fill: var(--chart-text);
+    font-size: 12px;
+  }
+
+  .chart__value {
+    fill: var(--chart-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart__bar {
+    fill: var(--chart-bar);
+  }
+
+  .chart__bar:focus {
+    outline: 2px solid var(--fg);
+    outline-offset: 1px;
+  }
+
+  .chart--line:focus {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+
   .chart__stroke {
     fill: none;
     stroke: var(--chart-line);
@@ -70,11 +122,32 @@
     stroke-linejoin: round;
     stroke-linecap: round;
   }
-  .chart__area { fill: var(--chart-line); fill-opacity: 0.14; stroke: none; }
-  .chart__axis { stroke: var(--chart-grid); stroke-width: 1; }
-  .chart__axis-label { fill: var(--chart-muted); font-size: 10px; }
-  .chart__cell { fill: var(--chart-bar); }
-  .chart-empty { margin: var(--space-1) 0; color: var(--muted); font-style: italic; }
+
+  .chart__area {
+    fill: var(--chart-line);
+    fill-opacity: 0.14;
+    stroke: none;
+  }
+
+  .chart__axis {
+    stroke: var(--chart-grid);
+    stroke-width: 1;
+  }
+
+  .chart__axis-label {
+    fill: var(--chart-muted);
+    font-size: 10px;
+  }
+
+  .chart__cell {
+    fill: var(--chart-bar);
+  }
+
+  .chart-empty {
+    margin: var(--space-1) 0;
+    color: var(--muted);
+    font-style: italic;
+  }
 
   /* ── Trend controls ─────────────────────────────────────────────────── */
   .trend-controls {
@@ -84,7 +157,13 @@
     gap: var(--space-4);
     margin-bottom: var(--space-3);
   }
-  .trend-pick { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+  .trend-pick {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .trend-pick__label {
     font-size: var(--fs-xs);
     text-transform: uppercase;

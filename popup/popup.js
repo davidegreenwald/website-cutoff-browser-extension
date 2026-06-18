@@ -18,12 +18,16 @@ async function init() {
 
   const statsBtn = document.getElementById('open-stats');
   statsBtn.addEventListener('click', () => {
-    browser.tabs.create({ url: browser.runtime.getURL('dashboard/dashboard.html') });
+    browser.tabs.create({
+      url: browser.runtime.getURL('dashboard/dashboard.html'),
+    });
     window.close();
   });
 
   const [snapshot, tabs] = await Promise.all([
-    browser.runtime.sendMessage({ type: 'getSnapshot' }).catch(() => ({ sites: [], showDashboard: true, trackTime: true })),
+    browser.runtime
+      .sendMessage({ type: 'getSnapshot' })
+      .catch(() => ({ sites: [], showDashboard: true, trackTime: true })),
     browser.tabs.query({ active: true, currentWindow: true }),
   ]);
 
@@ -33,12 +37,18 @@ async function init() {
   const activeTab = tabs[0];
   const activeHost = (() => {
     if (!activeTab || !activeTab.url) return null;
-    try { return new URL(activeTab.url).hostname.toLowerCase(); } catch { return null; }
+    try {
+      return new URL(activeTab.url).hostname.toLowerCase();
+    } catch {
+      return null;
+    }
   })();
 
   // Find the tracked-domain entry matching the active tab, if any.
   const activeSite = activeHost
-    ? snapshot.sites.find(s => activeHost === s.domain || activeHost.endsWith('.' + s.domain))
+    ? snapshot.sites.find(
+        (s) => activeHost === s.domain || activeHost.endsWith('.' + s.domain),
+      )
     : null;
 
   if (activeSite) {
@@ -46,10 +56,14 @@ async function init() {
     document.getElementById('active-domain').textContent = activeSite.domain;
     const countEl = document.getElementById('active-count');
     countEl.textContent = `${activeSite.count} / ${activeSite.limit}`;
-    if (activeSite.count >= activeSite.limit) countEl.classList.add('panel__value--at-limit');
+    if (activeSite.count >= activeSite.limit)
+      countEl.classList.add('panel__value--at-limit');
 
     // Today's active time for this site (when time tracking is enabled).
-    if (snapshot.trackTime !== false && typeof activeSite.seconds === 'number') {
+    if (
+      snapshot.trackTime !== false &&
+      typeof activeSite.seconds === 'number'
+    ) {
       const timeEl = document.getElementById('active-time');
       timeEl.textContent = `${fmtDuration(activeSite.seconds)} today`;
       timeEl.hidden = false;
@@ -72,7 +86,9 @@ async function init() {
     d.className = 'site-list__domain';
     d.textContent = s.domain;
     const c = document.createElement('span');
-    c.className = 'site-list__count' + (s.count >= s.limit ? ' site-list__count--at-limit' : '');
+    c.className =
+      'site-list__count' +
+      (s.count >= s.limit ? ' site-list__count--at-limit' : '');
     c.textContent = `${s.count} / ${s.limit}`;
     li.appendChild(d);
     li.appendChild(c);

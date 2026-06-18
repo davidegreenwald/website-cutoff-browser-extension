@@ -4,10 +4,18 @@
 // storage.onChanged so the page reflects new visits/time without a reload.
 
 import {
-  summaryByDomain, dailySeriesForDomain, dailySeriesOverall,
-  totals, busiestDay, hourOfDayVisits,
+  summaryByDomain,
+  dailySeriesForDomain,
+  dailySeriesOverall,
+  totals,
+  busiestDay,
+  hourOfDayVisits,
 } from './analytics.js';
-import { renderBarChart, renderLineChart, renderHourHeatmap } from './charts.js';
+import {
+  renderBarChart,
+  renderLineChart,
+  renderHourHeatmap,
+} from './charts.js';
 
 const ALL = '__all__';
 
@@ -31,7 +39,9 @@ const chartHours = document.getElementById('chart-hours');
 const trendSelect = document.getElementById('trend-domain');
 const statusEl = document.getElementById('status');
 const rangeBtns = [...document.querySelectorAll('.segmented__btn[data-range]')];
-const metricBtns = [...document.querySelectorAll('.segmented__btn[data-metric]')];
+const metricBtns = [
+  ...document.querySelectorAll('.segmented__btn[data-metric]'),
+];
 
 // ── Formatting helpers ───────────────────────────────────────────────
 function fmtDuration(seconds) {
@@ -52,7 +62,9 @@ function fmtDate(dayKey) {
 function flashStatus(msg) {
   statusEl.textContent = msg;
   clearTimeout(flashStatus._t);
-  flashStatus._t = setTimeout(() => { statusEl.textContent = ''; }, 1500);
+  flashStatus._t = setTimeout(() => {
+    statusEl.textContent = '';
+  }, 1500);
 }
 
 function setChart(container, result, isEmpty, emptyMsg) {
@@ -70,7 +82,7 @@ function setChart(container, result, isEmpty, emptyMsg) {
 
 // ── Persistence ──────────────────────────────────────────────────────
 function normalizeSettings(stored) {
-  const s = (stored && typeof stored === 'object') ? stored : {};
+  const s = stored && typeof stored === 'object' ? stored : {};
   return {
     sites: Array.isArray(s.sites) ? s.sites : [],
     trackTime: s.trackTime !== false,
@@ -79,7 +91,11 @@ function normalizeSettings(stored) {
 }
 
 async function load() {
-  const data = await browser.storage.local.get(['settings', 'visitLog', 'timeLog']);
+  const data = await browser.storage.local.get([
+    'settings',
+    'visitLog',
+    'timeLog',
+  ]);
   settings = normalizeSettings(data.settings);
   visitLog = data.visitLog || {};
   timeLog = data.timeLog || {};
@@ -101,22 +117,44 @@ function renderCards() {
   const t = totals(visitLog, timeLog, settings.sites, range);
   const busiest = busiestDay(visitLog, timeLog, settings.sites, range);
   const cards = [
-    { k: 'Total visits', v: String(t.totalVisits), sub: `${t.avgVisitsPerDay.toFixed(1)}/day avg` },
+    {
+      k: 'Total visits',
+      v: String(t.totalVisits),
+      sub: `${t.avgVisitsPerDay.toFixed(1)}/day avg`,
+    },
   ];
   if (settings.trackTime) {
-    cards.push({ k: 'Active time', v: fmtDuration(t.totalSeconds), sub: `${fmtDuration(t.avgSecondsPerDay)}/day avg` });
+    cards.push({
+      k: 'Active time',
+      v: fmtDuration(t.totalSeconds),
+      sub: `${fmtDuration(t.avgSecondsPerDay)}/day avg`,
+    });
   }
-  cards.push({ k: 'Active days', v: `${t.activeDays} / ${range}`, sub: range === 1 ? 'today' : `of last ${range} days` });
+  cards.push({
+    k: 'Active days',
+    v: `${t.activeDays} / ${range}`,
+    sub: range === 1 ? 'today' : `of last ${range} days`,
+  });
   const busy = busiest.byVisits;
-  cards.push({ k: 'Busiest day', v: busy ? fmtDate(busy.date) : '—', sub: busy ? `${busy.visits} visits` : 'no visits yet' });
+  cards.push({
+    k: 'Busiest day',
+    v: busy ? fmtDate(busy.date) : '—',
+    sub: busy ? `${busy.visits} visits` : 'no visits yet',
+  });
 
   cardsEl.replaceChildren();
   for (const c of cards) {
     const div = document.createElement('div');
     div.className = 'stat';
-    const k = document.createElement('div'); k.className = 'stat__key'; k.textContent = c.k;
-    const v = document.createElement('div'); v.className = 'stat__value'; v.textContent = c.v;
-    const sub = document.createElement('div'); sub.className = 'stat__sub'; sub.textContent = c.sub;
+    const k = document.createElement('div');
+    k.className = 'stat__key';
+    k.textContent = c.k;
+    const v = document.createElement('div');
+    v.className = 'stat__value';
+    v.textContent = c.v;
+    const sub = document.createElement('div');
+    sub.className = 'stat__sub';
+    sub.textContent = c.sub;
     div.append(k, v, sub);
     cardsEl.appendChild(div);
   }
@@ -124,12 +162,14 @@ function renderCards() {
 
 function renderVisitsChart() {
   const rows = summaryByDomain(visitLog, timeLog, settings.sites, range)
-    .map(r => ({ label: r.domain, value: r.visits, text: String(r.visits) }))
-    .sort((a, b) => b.value - a.value);            // most-visited first
-  const max = Math.max(1, ...rows.map(r => r.value));
-  const isEmpty = rows.every(r => r.value === 0);
+    .map((r) => ({ label: r.domain, value: r.visits, text: String(r.visits) }))
+    .sort((a, b) => b.value - a.value); // most-visited first
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  const isEmpty = rows.every((r) => r.value === 0);
   const chart = renderBarChart(rows, max, {
-    title: 'Visits per site', labelHeader: 'Site', valueHeader: 'Visits',
+    title: 'Visits per site',
+    labelHeader: 'Site',
+    valueHeader: 'Visits',
   });
   setChart(chartVisits, chart, isEmpty, 'No visits in this range yet.');
 }
@@ -142,14 +182,25 @@ function renderTimeChart() {
   }
   timeDisabled.hidden = true;
   const rows = summaryByDomain(visitLog, timeLog, settings.sites, range)
-    .map(r => ({ label: r.domain, value: r.seconds, text: fmtDuration(r.seconds) }))
-    .sort((a, b) => b.value - a.value);            // most-time first
-  const max = Math.max(1, ...rows.map(r => r.value));
-  const isEmpty = rows.every(r => r.value === 0);
+    .map((r) => ({
+      label: r.domain,
+      value: r.seconds,
+      text: fmtDuration(r.seconds),
+    }))
+    .sort((a, b) => b.value - a.value); // most-time first
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  const isEmpty = rows.every((r) => r.value === 0);
   const chart = renderBarChart(rows, max, {
-    title: 'Active time per site', labelHeader: 'Site', valueHeader: 'Active time',
+    title: 'Active time per site',
+    labelHeader: 'Site',
+    valueHeader: 'Active time',
   });
-  setChart(chartTime, chart, isEmpty, 'No active time recorded in this range yet.');
+  setChart(
+    chartTime,
+    chart,
+    isEmpty,
+    'No active time recorded in this range yet.',
+  );
 }
 
 function renderTrendControls() {
@@ -163,30 +214,39 @@ function renderTrendControls() {
 }
 
 function renderTrendChart() {
-  const series = trendDomain === ALL
-    ? dailySeriesOverall(visitLog, timeLog, settings.sites, range)
-    : dailySeriesForDomain(visitLog, timeLog, trendDomain, range);
+  const series =
+    trendDomain === ALL
+      ? dailySeriesOverall(visitLog, timeLog, settings.sites, range)
+      : dailySeriesForDomain(visitLog, timeLog, trendDomain, range);
   const useTime = trendMetric === 'time';
-  const data = series.map(d => ({ date: fmtDate(d.date), value: useTime ? d.seconds : d.visits }));
-  const isEmpty = data.every(d => d.value === 0);
+  const data = series.map((d) => ({
+    date: fmtDate(d.date),
+    value: useTime ? d.seconds : d.visits,
+  }));
+  const isEmpty = data.every((d) => d.value === 0);
   const who = trendDomain === ALL ? 'all sites' : trendDomain;
   const chart = renderLineChart(data, {
     title: `Daily ${useTime ? 'active time' : 'visits'} — ${who}`,
     valueHeader: useTime ? 'Active time' : 'Visits',
     format: useTime ? fmtDuration : undefined,
   });
-  setChart(chartTrend, chart, isEmpty, `No ${useTime ? 'active time' : 'visits'} in this range yet.`);
+  setChart(
+    chartTrend,
+    chart,
+    isEmpty,
+    `No ${useTime ? 'active time' : 'visits'} in this range yet.`,
+  );
 }
 
 function renderHoursChart() {
   const hours = hourOfDayVisits(visitLog, settings.sites, range);
-  const isEmpty = hours.every(v => v === 0);
+  const isEmpty = hours.every((v) => v === 0);
   const chart = renderHourHeatmap(hours, { title: 'Visits by hour' });
   setChart(chartHours, chart, isEmpty, 'No visits in this range yet.');
 }
 
 function populateTrendDomains() {
-  const wanted = [ALL, ...settings.sites.map(s => s.domain)];
+  const wanted = [ALL, ...settings.sites.map((s) => s.domain)];
   if (!wanted.includes(trendDomain)) trendDomain = ALL;
   trendSelect.replaceChildren();
   for (const val of wanted) {
@@ -236,11 +296,20 @@ for (const btn of metricBtns) {
   });
 }
 
-document.getElementById('open-options').addEventListener('click', () => browser.runtime.openOptionsPage());
-document.getElementById('empty-options').addEventListener('click', () => browser.runtime.openOptionsPage());
+document
+  .getElementById('open-options')
+  .addEventListener('click', () => browser.runtime.openOptionsPage());
+document
+  .getElementById('empty-options')
+  .addEventListener('click', () => browser.runtime.openOptionsPage());
 
 document.getElementById('clear-history').addEventListener('click', async () => {
-  if (!confirm('Delete all stored visits and active time? Your site list is kept.')) return;
+  if (
+    !confirm(
+      'Delete all stored visits and active time? Your site list is kept.',
+    )
+  )
+    return;
   await browser.storage.local.set({ visitLog: {}, timeLog: {} });
   flashStatus('History cleared');
 });
@@ -254,7 +323,10 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (changes.settings) settings = normalizeSettings(changes.settings.newValue);
   // Coalesce a burst of time-log flushes into one render.
   if (_renderDebounce !== null) clearTimeout(_renderDebounce);
-  _renderDebounce = setTimeout(() => { _renderDebounce = null; render(); }, 100);
+  _renderDebounce = setTimeout(() => {
+    _renderDebounce = null;
+    render();
+  }, 100);
 });
 
 // Default to the 7-day view; fall back to Today when history is off.

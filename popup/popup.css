@@ -3,8 +3,15 @@
    chrome (header / panels / site list / footer). */
 
 @layer elements {
-  body { width: 280px; font-size: var(--fs-sm); }
-  h1 { margin: 0; font-size: var(--fs-md); }
+  body {
+    width: 280px;
+    font-size: var(--fs-sm);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--fs-md);
+  }
 }
 
 @layer components {
@@ -20,6 +27,7 @@
     padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--border);
   }
+
   .panel__label {
     margin: 0 0 var(--space-1);
     font-size: 10px;
@@ -28,14 +36,24 @@
     color: var(--muted);
     font-weight: 600;
   }
+
   .panel__value {
     margin: 0;
     font-size: var(--fs-stat);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .panel__value--at-limit { color: var(--danger); }
-  .panel__domain { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+
+  .panel__value--at-limit {
+    color: var(--danger);
+  }
+
+  .panel__domain {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+
   .panel__time {
     margin: var(--space-1) 0 0;
     color: var(--accent);
@@ -43,19 +61,40 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .site-list { margin: 0; padding: 0; list-style: none; }
+  .site-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .site-list__item {
     display: flex;
     justify-content: space-between;
     padding: var(--space-1) 0;
     font-variant-numeric: tabular-nums;
   }
-  .site-list__domain { color: var(--fg); }
-  .site-list__count { color: var(--muted); }
-  .site-list__count--at-limit { color: var(--danger); font-weight: 600; }
-  .site-list__empty { color: var(--muted); font-style: italic; }
 
-  .popup-footer { padding: var(--space-2) var(--space-4) var(--space-3); }
+  .site-list__domain {
+    color: var(--fg);
+  }
+
+  .site-list__count {
+    color: var(--muted);
+  }
+
+  .site-list__count--at-limit {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .site-list__empty {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .popup-footer {
+    padding: var(--space-2) var(--space-4) var(--space-3);
+  }
 
   /* Full-width, subtle-bordered entry point to the dashboard. */
   .button--soft {
@@ -64,5 +103,10 @@
     border: 1px solid var(--border);
     text-align: center;
   }
-  .button--soft:hover { background: var(--ghost-hover); color: var(--accent); filter: none; }
+
+  .button--soft:hover {
+    background: var(--ghost-hover);
+    color: var(--accent);
+    filter: none;
+  }
 }

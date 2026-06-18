@@ -26,9 +26,9 @@ export function decideActiveDomain(st) {
   if (st.windowId === st.windowIdNone) return null;
   if (typeof st.windowId === 'number' && st.windowId < 0) return null;
   const url = st.activeTabUrl;
-  if (url == null) return null;                       // no active tab
+  if (url == null) return null; // no active tab
   if (url === '' || url === 'about:blank') return UNKNOWN; // mid-load — don't tear down
-  return resolveTrackedDomain(url, st.sites);          // tracked domain, or null if left
+  return resolveTrackedDomain(url, st.sites); // tracked domain, or null if left
 }
 
 // Pure: decide what slice of [startMs, nowMs) may be credited as active time.
@@ -37,10 +37,14 @@ export function decideActiveDomain(st) {
 // heartbeat cycle — during which there was NO idle signal — so the whole span is
 // unverifiable and credited as nothing (prevents phantom time on resume). Spans
 // shorter than minSegmentMs are discarded as slivers.
-export function creditableInterval(startMs, nowMs, { maxVerifiedMs, minSegmentMs }) {
+export function creditableInterval(
+  startMs,
+  nowMs,
+  { maxVerifiedMs, minSegmentMs },
+) {
   const elapsed = nowMs - startMs;
-  if (elapsed > maxVerifiedMs) return null;  // unverifiable suspension/sleep gap
-  if (elapsed < minSegmentMs) return null;   // sliver / zero / negative
+  if (elapsed > maxVerifiedMs) return null; // unverifiable suspension/sleep gap
+  if (elapsed < minSegmentMs) return null; // sliver / zero / negative
   return { start: startMs, end: nowMs };
 }
 
@@ -54,7 +58,13 @@ export function splitAcrossDays(startMs, nowMs) {
   while (cursor < nowMs) {
     const d = new Date(cursor);
     const nextMidnight = new Date(
-      d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0,
+      d.getFullYear(),
+      d.getMonth(),
+      d.getDate() + 1,
+      0,
+      0,
+      0,
+      0,
     ).getTime();
     const segEnd = Math.min(nextMidnight, nowMs);
     out.push([todayKey(new Date(cursor)), segEnd - cursor]);

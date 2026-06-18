@@ -1,33 +1,47 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Visit Limiter</title>
-  <link rel="stylesheet" href="../styles/base.css">
-  <link rel="stylesheet" href="popup.css">
-</head>
-<body>
-  <header class="popup-header">
-    <h1>Visit Limiter</h1>
-    <button id="open-options" type="button" class="button button--ghost button--icon" title="Open options">⚙</button>
-  </header>
-  <main>
-    <section id="active-site" class="panel" hidden>
-      <p class="panel__label">Current tab</p>
-      <p class="panel__value" id="active-count"></p>
-      <p class="panel__domain" id="active-domain"></p>
-      <p class="panel__time" id="active-time" hidden></p>
-    </section>
-    <section id="all-sites" class="panel">
-      <p class="panel__label">All tracked sites</p>
-      <ul id="sites-list" class="site-list">
-        <li class="site-list__empty">No sites yet.</li>
-      </ul>
-    </section>
-  </main>
-  <footer class="popup-footer">
-    <button id="open-stats" type="button" class="button button--soft button--block" hidden>View statistics →</button>
-  </footer>
-  <script src="popup.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Visit Limiter</title>
+    <link rel="stylesheet" href="../styles/base.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="popup-header">
+      <h1>Visit Limiter</h1>
+      <button
+        id="open-options"
+        type="button"
+        class="button button--ghost button--icon"
+        title="Open options"
+      >
+        ⚙
+      </button>
+    </header>
+    <main>
+      <section id="active-site" class="panel" hidden>
+        <p class="panel__label">Current tab</p>
+        <p class="panel__value" id="active-count"></p>
+        <p class="panel__domain" id="active-domain"></p>
+        <p class="panel__time" id="active-time" hidden></p>
+      </section>
+      <section id="all-sites" class="panel">
+        <p class="panel__label">All tracked sites</p>
+        <ul id="sites-list" class="site-list">
+          <li class="site-list__empty">No sites yet.</li>
+        </ul>
+      </section>
+    </main>
+    <footer class="popup-footer">
+      <button
+        id="open-stats"
+        type="button"
+        class="button button--soft button--block"
+        hidden
+      >
+        View statistics →
+      </button>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
 </html>

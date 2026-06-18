@@ -49,8 +49,8 @@ test('concurrent addTime for the same domain does not lose updates (per-domain l
 test('pruneOldDays keeps the rolling window and drops emptied domains', async () => {
   installStorage();
   await addTime('a.com', 1000, dayKeyAgo(0));
-  await addTime('a.com', 1000, dayKeyAgo(40));  // outside 30-day window
-  await addTime('b.com', 1000, dayKeyAgo(45));  // fully outside → domain dropped
+  await addTime('a.com', 1000, dayKeyAgo(40)); // outside 30-day window
+  await addTime('b.com', 1000, dayKeyAgo(45)); // fully outside → domain dropped
   await pruneOldDays(30);
   const a = await queryTime('a.com');
   assert.equal(a[dayKeyAgo(0)], 1000);

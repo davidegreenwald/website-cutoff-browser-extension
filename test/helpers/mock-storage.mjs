@@ -20,11 +20,13 @@ export function installStorage(initial = {}) {
       }
       if (Array.isArray(keys)) {
         const o = {};
-        for (const k of keys) if (map.has(k)) o[k] = structuredClone(map.get(k));
+        for (const k of keys)
+          if (map.has(k)) o[k] = structuredClone(map.get(k));
         return o;
       }
       const o = {};
-      for (const k of Object.keys(keys)) o[k] = map.has(k) ? structuredClone(map.get(k)) : keys[k];
+      for (const k of Object.keys(keys))
+        o[k] = map.has(k) ? structuredClone(map.get(k)) : keys[k];
       return o;
     },
     async set(obj) {
@@ -32,7 +34,7 @@ export function installStorage(initial = {}) {
       for (const k of Object.keys(obj)) map.set(k, structuredClone(obj[k]));
     },
     async remove(keys) {
-      for (const k of (Array.isArray(keys) ? keys : [keys])) map.delete(k);
+      for (const k of Array.isArray(keys) ? keys : [keys]) map.delete(k);
     },
   });
 

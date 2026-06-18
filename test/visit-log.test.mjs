@@ -18,7 +18,7 @@ test('days=1 keeps only today', () => {
 
 test('30-day window edges: today plus 29 prior days', () => {
   const now = new Date(2026, 5, 13, 12, 0, 0); // Jun 13 2026
-  assert.equal(isWithinRetention('2026-05-15', 30, now), true);  // 29 days prior — inclusive
+  assert.equal(isWithinRetention('2026-05-15', 30, now), true); // 29 days prior — inclusive
   assert.equal(isWithinRetention('2026-05-14', 30, now), false); // 30 days prior — out
   assert.equal(isWithinRetention('2026-06-14', 30, now), false); // future — out
 });
@@ -26,8 +26,8 @@ test('30-day window edges: today plus 29 prior days', () => {
 test('year boundary', () => {
   const now = new Date(2026, 0, 1, 9, 0, 0); // Jan 1 2026
   assert.equal(isWithinRetention('2026-01-01', 30, now), true);
-  assert.equal(isWithinRetention('2025-12-31', 30, now), true);  // 1 day prior
-  assert.equal(isWithinRetention('2025-12-03', 30, now), true);  // 29 days prior
+  assert.equal(isWithinRetention('2025-12-31', 30, now), true); // 1 day prior
+  assert.equal(isWithinRetention('2025-12-03', 30, now), true); // 29 days prior
   assert.equal(isWithinRetention('2025-12-02', 30, now), false); // 30 days prior — out
 });
 

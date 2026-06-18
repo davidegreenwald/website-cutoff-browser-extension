@@ -39,9 +39,15 @@ export async function pruneOldDays(days = RETENTION_DAYS) {
   for (const domain of Object.keys(timeLog)) {
     const dayMap = timeLog[domain];
     for (const dk of Object.keys(dayMap)) {
-      if (!isWithinRetention(dk, days)) { delete dayMap[dk]; changed = true; }
+      if (!isWithinRetention(dk, days)) {
+        delete dayMap[dk];
+        changed = true;
+      }
     }
-    if (Object.keys(dayMap).length === 0) { delete timeLog[domain]; changed = true; }
+    if (Object.keys(dayMap).length === 0) {
+      delete timeLog[domain];
+      changed = true;
+    }
   }
   if (changed) await browser.storage.local.set({ timeLog });
 }
@@ -51,8 +57,11 @@ const _locks = new Map();
 function _withDomainLock(domain, fn) {
   const prev = _locks.get(domain) || Promise.resolve();
   const next = prev.then(fn, fn);
-  _locks.set(domain, next.finally(() => {
-    if (_locks.get(domain) === next) _locks.delete(domain);
-  }));
+  _locks.set(
+    domain,
+    next.finally(() => {
+      if (_locks.get(domain) === next) _locks.delete(domain);
+    }),
+  );
   return next;
 }

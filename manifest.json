@@ -20,9 +20,7 @@
     "alarms",
     "idle"
   ],
-  "host_permissions": [
-    "<all_urls>"
-  ],
+  "host_permissions": ["<all_urls>"],
   "background": {
     "scripts": ["background/background.js"],
     "type": "module"

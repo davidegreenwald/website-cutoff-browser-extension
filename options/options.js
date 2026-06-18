@@ -29,7 +29,7 @@ const DEFAULTS = {
 // load/save/live-update. (Previously this kept only `sites`, which silently
 // wiped the flags on the next add/edit.)
 function normalizeSettings(stored) {
-  const s = (stored && typeof stored === 'object') ? stored : {};
+  const s = stored && typeof stored === 'object' ? stored : {};
   return {
     ...DEFAULTS,
     ...s,
@@ -47,7 +47,7 @@ let visitLog = {};
 
 // ── Date helper (mirror of background/visit-log.js) ──────────────────
 function todayKey(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 function todayCount(domain) {
   const key = todayKey();
@@ -62,13 +62,15 @@ function todayCount(domain) {
 
 // ── Domain normalization & validation ────────────────────────────────
 function normalizeDomain(input) {
-  let d = String(input || '').trim().toLowerCase();
+  let d = String(input || '')
+    .trim()
+    .toLowerCase();
   d = d.replace(/^https?:\/\//, '');
   d = d.replace(/^www\./, '');
-  d = d.split('/')[0];  // drop path if pasted
-  d = d.split('?')[0];  // drop query
-  d = d.split('#')[0];  // drop fragment
-  d = d.replace(/:\d+$/, '');  // drop port
+  d = d.split('/')[0]; // drop path if pasted
+  d = d.split('?')[0]; // drop query
+  d = d.split('#')[0]; // drop fragment
+  d = d.replace(/:\d+$/, ''); // drop port
   return d;
 }
 
@@ -77,7 +79,8 @@ function validateDomain(d) {
   if (d === 'localhost') return 'Local addresses are not supported.';
   if (/^\d+\.\d+\.\d+\.\d+$/.test(d)) return 'IP addresses are not supported.';
   if (d.includes('*')) return 'Wildcards are not supported.';
-  if (!/^[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}$/.test(d)) return 'That doesn’t look like a valid domain.';
+  if (!/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(d))
+    return 'That doesn’t look like a valid domain.';
   return null;
 }
 
@@ -114,7 +117,9 @@ function render() {
     limitInput.min = '1';
     limitInput.max = '999';
     limitInput.value = String(site.limit);
-    limitInput.addEventListener('input', () => onLimitInput(site.domain, limitInput));
+    limitInput.addEventListener('input', () =>
+      onLimitInput(site.domain, limitInput),
+    );
     tdLimit.appendChild(limitInput);
     tr.appendChild(tdLimit);
 
@@ -122,7 +127,8 @@ function render() {
     tdCount.className = 'site-table__cell site-table__cell--count';
     const count = todayCount(site.domain);
     tdCount.textContent = `${count} / ${site.limit}`;
-    if (count >= site.limit) tdCount.classList.add('site-table__cell--at-limit');
+    if (count >= site.limit)
+      tdCount.classList.add('site-table__cell--at-limit');
     tr.appendChild(tdCount);
 
     const tdActions = document.createElement('td');
@@ -156,7 +162,9 @@ async function save() {
 function flashStatus(msg) {
   statusEl.textContent = msg;
   clearTimeout(flashStatus._t);
-  flashStatus._t = setTimeout(() => { statusEl.textContent = ''; }, 1500);
+  flashStatus._t = setTimeout(() => {
+    statusEl.textContent = '';
+  }, 1500);
 }
 
 // ── Interactions ─────────────────────────────────────────────────────
@@ -168,10 +176,16 @@ form.addEventListener('submit', async (ev) => {
   const limit = Number(fd.get('limit'));
 
   const dErr = validateDomain(domain);
-  if (dErr) { errEl.textContent = dErr; return; }
+  if (dErr) {
+    errEl.textContent = dErr;
+    return;
+  }
   const lErr = validateLimit(limit);
-  if (lErr) { errEl.textContent = lErr; return; }
-  if (settings.sites.some(s => s.domain === domain)) {
+  if (lErr) {
+    errEl.textContent = lErr;
+    return;
+  }
+  if (settings.sites.some((s) => s.domain === domain)) {
     errEl.textContent = `${domain} is already in the list.`;
     return;
   }
@@ -197,18 +211,18 @@ function onLimitInput(domain, input) {
       return;
     }
     input.setCustomValidity('');
-    const site = settings.sites.find(s => s.domain === domain);
+    const site = settings.sites.find((s) => s.domain === domain);
     if (site && site.limit !== v) {
       site.limit = v;
       await save();
-      render();  // updates the "Today" cell's at-limit state
+      render(); // updates the "Today" cell's at-limit state
     }
   }, 300);
   _limitTimers.set(domain, t);
 }
 
 async function onRemove(domain) {
-  settings.sites = settings.sites.filter(s => s.domain !== domain);
+  settings.sites = settings.sites.filter((s) => s.domain !== domain);
   // We intentionally keep visitLog[domain] — re-adding restores the count today.
   await save();
   render();
@@ -220,7 +234,7 @@ clearBtn.addEventListener('click', async () => {
   const key = todayKey();
   const next = {};
   for (const d of Object.keys(visitLog)) {
-    next[d] = (visitLog[d] || []).filter(ts => {
+    next[d] = (visitLog[d] || []).filter((ts) => {
       const dt = new Date(ts);
       return !isNaN(dt.getTime()) && todayKey(dt) !== key;
     });
@@ -242,16 +256,24 @@ function renderFeatures() {
 async function onToggle(key, checked) {
   if (settings[key] === checked) return;
   settings[key] = checked;
-  await save();              // writes the full settings object (flags preserved)
+  await save(); // writes the full settings object (flags preserved)
   renderFeatures();
 }
 
-trackTimeEl.addEventListener('change', () => onToggle('trackTime', trackTimeEl.checked));
-retainHistoryEl.addEventListener('change', () => onToggle('retainHistory', retainHistoryEl.checked));
-showDashboardEl.addEventListener('change', () => onToggle('showDashboard', showDashboardEl.checked));
+trackTimeEl.addEventListener('change', () =>
+  onToggle('trackTime', trackTimeEl.checked),
+);
+retainHistoryEl.addEventListener('change', () =>
+  onToggle('retainHistory', retainHistoryEl.checked),
+);
+showDashboardEl.addEventListener('change', () =>
+  onToggle('showDashboard', showDashboardEl.checked),
+);
 
 openDashboardBtn.addEventListener('click', () => {
-  browser.tabs.create({ url: browser.runtime.getURL('dashboard/dashboard.html') });
+  browser.tabs.create({
+    url: browser.runtime.getURL('dashboard/dashboard.html'),
+  });
 });
 
 // Live refresh if storage changes from elsewhere (e.g. background prune).

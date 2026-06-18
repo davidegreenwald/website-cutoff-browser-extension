@@ -35,8 +35,8 @@ export async function loadSettings() {
   return {
     schemaVersion: SCHEMA_VERSION,
     sites: sites
-      .filter(s => s && typeof s.domain === 'string')
-      .map(s => ({
+      .filter((s) => s && typeof s.domain === 'string')
+      .map((s) => ({
         domain: String(s.domain).toLowerCase().trim(),
         limit: Math.max(1, Math.min(999, Math.floor(Number(s.limit) || 1))),
       })),

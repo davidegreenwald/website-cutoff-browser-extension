@@ -3,27 +3,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  summaryByDomain, dailySeriesForDomain, dailySeriesOverall,
-  totals, busiestDay, hourOfDayVisits,
+  summaryByDomain,
+  dailySeriesForDomain,
+  dailySeriesOverall,
+  totals,
+  busiestDay,
+  hourOfDayVisits,
 } from '../dashboard/analytics.js';
 
 const now = new Date(2026, 5, 13, 12, 0, 0); // Jun 13 2026
 
 const visitLog = {
   'reddit.com': [
-    new Date(2026, 5, 13, 9, 30).toISOString(),  // today 09:30
+    new Date(2026, 5, 13, 9, 30).toISOString(), // today 09:30
     new Date(2026, 5, 13, 14, 15).toISOString(), // today 14:15
-    new Date(2026, 5, 12, 22, 0).toISOString(),  // yesterday 22:00
+    new Date(2026, 5, 12, 22, 0).toISOString(), // yesterday 22:00
   ],
   'news.ycombinator.com': [
-    new Date(2026, 5, 13, 9, 45).toISOString(),  // today 09:45
+    new Date(2026, 5, 13, 9, 45).toISOString(), // today 09:45
   ],
 };
 const timeLog = {
   'reddit.com': { '2026-06-13': 1847000, '2026-06-12': 600000 },
   'news.ycombinator.com': { '2026-06-13': 120000 },
 };
-const sites = [{ domain: 'reddit.com', limit: 3 }, { domain: 'news.ycombinator.com', limit: 5 }];
+const sites = [
+  { domain: 'reddit.com', limit: 3 },
+  { domain: 'news.ycombinator.com', limit: 5 },
+];
 
 test('summaryByDomain — today only', () => {
   assert.deepEqual(summaryByDomain(visitLog, timeLog, sites, 1, now), [
@@ -42,7 +49,10 @@ test('dailySeriesForDomain — zero-filled, length === range, today last', () =>
   const series = dailySeriesForDomain(visitLog, timeLog, 'reddit.com', 7, now);
   assert.equal(series.length, 7);
   assert.equal(series[6].date, '2026-06-13');
-  assert.deepEqual({ v: series[6].visits, s: series[6].seconds }, { v: 2, s: 1847 });
+  assert.deepEqual(
+    { v: series[6].visits, s: series[6].seconds },
+    { v: 2, s: 1847 },
+  );
   assert.equal(series[5].visits, 1); // yesterday
   assert.equal(series[0].visits, 0); // zero-filled
   assert.equal(series[0].seconds, 0);
@@ -70,9 +80,12 @@ test('busiestDay — by visits and by time', () => {
 test('hourOfDayVisits — buckets by local hour (today)', () => {
   const h = hourOfDayVisits(visitLog, sites, 1, now);
   assert.equal(h.length, 24);
-  assert.equal(h[9], 2);  // reddit 09:30 + hn 09:45
+  assert.equal(h[9], 2); // reddit 09:30 + hn 09:45
   assert.equal(h[14], 1); // reddit 14:15
-  assert.equal(h.reduce((a, b) => a + b, 0), 3);
+  assert.equal(
+    h.reduce((a, b) => a + b, 0),
+    3,
+  );
 });
 
 test('hourOfDayVisits — range filter excludes out-of-window visits', () => {
@@ -92,15 +105,38 @@ test('empty logs produce zeroed results', () => {
 
 test('a domain absent from the logs zero-fills (mixed with a populated one)', () => {
   const s = summaryByDomain(visitLog, timeLog, sites, 30, now);
-  assert.deepEqual(s[1], { domain: 'news.ycombinator.com', visits: 1, seconds: 120 });
-  const series = dailySeriesForDomain(visitLog, timeLog, 'nonexistent.com', 7, now);
+  assert.deepEqual(s[1], {
+    domain: 'news.ycombinator.com',
+    visits: 1,
+    seconds: 120,
+  });
+  const series = dailySeriesForDomain(
+    visitLog,
+    timeLog,
+    'nonexistent.com',
+    7,
+    now,
+  );
   assert.equal(series.length, 7);
-  assert.ok(series.every(d => d.visits === 0 && d.seconds === 0));
+  assert.ok(series.every((d) => d.visits === 0 && d.seconds === 0));
 });
 
 test('malformed timestamps are ignored, not counted/thrown', () => {
-  const bad = { 'reddit.com': ['not-a-date', '', null, new Date(2026, 5, 13, 8, 0).toISOString()] };
-  const s = summaryByDomain(bad, {}, [{ domain: 'reddit.com', limit: 3 }], 1, now);
+  const bad = {
+    'reddit.com': [
+      'not-a-date',
+      '',
+      null,
+      new Date(2026, 5, 13, 8, 0).toISOString(),
+    ],
+  };
+  const s = summaryByDomain(
+    bad,
+    {},
+    [{ domain: 'reddit.com', limit: 3 }],
+    1,
+    now,
+  );
   assert.equal(s[0].visits, 1); // only the one valid timestamp
   const h = hourOfDayVisits(bad, [{ domain: 'reddit.com', limit: 3 }], 1, now);
   assert.equal(h[8], 1);

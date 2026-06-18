@@ -8,8 +8,11 @@ test('defaults when nothing is stored', async () => {
   installStorage();
   const s = await loadSettings();
   assert.deepEqual(s, {
-    schemaVersion: SCHEMA_VERSION, sites: [],
-    trackTime: true, retainHistory: true, showDashboard: true,
+    schemaVersion: SCHEMA_VERSION,
+    sites: [],
+    trackTime: true,
+    retainHistory: true,
+    showDashboard: true,
   });
 });
 
@@ -29,10 +32,14 @@ test('legacy settings (sites only) migrate to flags=true WITHOUT writing', async
 
 test('explicit false flags are preserved; limit clamped to <=999', async () => {
   installStorage({
-    local: { settings: {
-      sites: [{ domain: 'x.com', limit: 9999 }],
-      trackTime: false, retainHistory: false, showDashboard: false,
-    } },
+    local: {
+      settings: {
+        sites: [{ domain: 'x.com', limit: 9999 }],
+        trackTime: false,
+        retainHistory: false,
+        showDashboard: false,
+      },
+    },
   });
   const s = await loadSettings();
   assert.equal(s.trackTime, false);
@@ -50,7 +57,11 @@ test('malformed settings → defaults', async () => {
 
 test('invalid site entries filtered; domain lowercased/trimmed; limit floored to >=1', async () => {
   installStorage({
-    local: { settings: { sites: [{ domain: '  FOO.com ' }, { nope: 1 }, null, { domain: 5 }] } },
+    local: {
+      settings: {
+        sites: [{ domain: '  FOO.com ' }, { nope: 1 }, null, { domain: 5 }],
+      },
+    },
   });
   const s = await loadSettings();
   assert.deepEqual(s.sites, [{ domain: 'foo.com', limit: 1 }]);
