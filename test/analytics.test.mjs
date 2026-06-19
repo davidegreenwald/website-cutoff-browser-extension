@@ -165,3 +165,24 @@ test('totals — range=0 guard avoids divide-by-zero', () => {
   assert.equal(t.avgMsPerDay, 0);
   assert.equal(t.activeDays, 0);
 });
+
+test('corrupted time-log buckets contribute 0 (no NaN poisoning)', () => {
+  // A manual edit / other extension / partial write could leave non-numeric or
+  // negative ms in the time log; the num() guard must coerce each to 0 instead
+  // of letting one bad bucket NaN-poison every total (parity with the malformed-
+  // timestamp handling the visit-log paths already have).
+  const badTime = {
+    'reddit.com': { '2026-06-13': 'oops', '2026-06-12': NaN },
+    'news.ycombinator.com': { '2026-06-13': -500 },
+  };
+  const s = summaryByDomain(visitLog, badTime, sites, 30, now);
+  assert.equal(s[0].ms, 0); // 'oops' + NaN → 0
+  assert.equal(s[1].ms, 0); // -500 → 0
+
+  const series = dailySeriesOverall(visitLog, badTime, sites, 30, now);
+  assert.ok(series.every((d) => Number.isFinite(d.ms) && d.ms >= 0));
+  assert.equal(totalsFromSeries(series, 30).totalMs, 0);
+
+  const reddit = dailySeriesForDomain(visitLog, badTime, 'reddit.com', 30, now);
+  assert.ok(reddit.every((d) => Number.isFinite(d.ms) && d.ms >= 0));
+});

@@ -121,3 +121,41 @@ test('no stylesheet selects by id (#id) — classes only', () => {
     `id selectors found:\n${offenders.join('\n')}`,
   );
 });
+
+// 3. Every id referenced by JS (getElementById('x') / querySelector('#x')) must
+//    exist as id="x" in that page's HTML. CLAUDE.md elevates these id hooks to
+//    critical JS↔HTML contracts; without this, a future HTML rename null-derefs
+//    at runtime (caught only by manual testing). Same pure-file-read approach.
+const ID_PAGES = [
+  ['options/options.js', 'options/options.html'],
+  ['popup/popup.js', 'popup/popup.html'],
+  ['dashboard/dashboard.js', 'dashboard/dashboard.html'],
+  ['blocked/blocked.js', 'blocked/blocked.html'],
+];
+
+function jsIdRefs(js) {
+  const ids = new Set();
+  for (const m of js.matchAll(/getElementById\(\s*'([^']+)'/g)) ids.add(m[1]);
+  for (const m of js.matchAll(/querySelector(?:All)?\(\s*'#([\w-]+)/g))
+    ids.add(m[1]);
+  return ids;
+}
+function htmlIds(html) {
+  const ids = new Set();
+  for (const m of html.matchAll(/\bid="([^"]+)"/g)) ids.add(m[1]);
+  return ids;
+}
+
+test('every id referenced by JS exists in its page HTML (no JS↔HTML id drift)', () => {
+  const missing = [];
+  for (const [jsPath, htmlPath] of ID_PAGES) {
+    const ids = htmlIds(read(htmlPath));
+    for (const id of jsIdRefs(read(jsPath)))
+      if (!ids.has(id)) missing.push(`${jsPath} → #${id} (not in ${htmlPath})`);
+  }
+  assert.deepEqual(
+    missing,
+    [],
+    `JS ids missing from HTML:\n${missing.join('\n')}`,
+  );
+});

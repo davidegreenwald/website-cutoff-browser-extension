@@ -89,7 +89,13 @@ export function renderBarChart(data, max, opts = {}) {
     const barW = Math.round(
       (Math.max(0, d.value) / scale) * (W - PAD_L - PAD_R),
     );
-    const g = svgEl('g', { role: 'graphics-object' });
+    // Decorative group: the parent SVG is role="img" with a summary label, and
+    // the visually-hidden data table (buildTable below) carries every bar's value
+    // — so the whole bar row is aria-hidden and NOT focusable. A role="img"
+    // prunes its child a11y nodes anyway, so a focusable child rect would be an
+    // empty/unnamed keyboard tab stop. Mirrors the line chart's "one summary +
+    // table" model.
+    const g = svgEl('g', { 'aria-hidden': 'true' });
 
     const label = svgEl('text', {
       x: PAD_L - 8,
@@ -108,10 +114,6 @@ export function renderBarChart(data, max, opts = {}) {
       height: BAR_H,
       rx: 3,
       class: 'chart__bar',
-      role: 'graphics-symbol',
-      'aria-roledescription': 'bar',
-      'aria-label': `${d.label}: ${d.text ?? d.value}`,
-      tabindex: '0',
     });
     g.appendChild(rect);
 

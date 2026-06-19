@@ -189,3 +189,28 @@ test('Firefox: the webRequest listener redirects an at-limit arrival', async () 
   assert.match(res.redirectUrl, /domain=reddit\.com/);
   assert.match(res.redirectUrl, /limit=3/);
 });
+
+test('Chrome: the limit is SOFT across simultaneous cross-tab arrivals (accepted +1 bound)', async () => {
+  // One below the limit. decideBlock reads the count but never writes it, so two
+  // fresh arrivals in DIFFERENT tabs both read count=2 (<3) and are both allowed;
+  // the onCommitted counter then records both → the daily count reaches limit+1.
+  // This is the documented soft bound (see decideBlock in blocker.js), not a hard
+  // cap — pinned here so any future "make it exact" change updates this test.
+  const { tabsUpdateCalls } = setup({
+    kind: 'chrome',
+    sites: [{ domain: 'reddit.com', limit: 3 }],
+    visitLog: { 'reddit.com': todayStamps(2) }, // one below the limit
+    tabState: { 7: 'wikipedia.org', 8: 'wikipedia.org' },
+  });
+  const a = await blocker.interceptNavigation({
+    tabId: 7,
+    url: 'https://www.reddit.com/',
+  });
+  const b = await blocker.interceptNavigation({
+    tabId: 8,
+    url: 'https://www.reddit.com/',
+  });
+  assert.equal(a, false); // both allowed at decision time (count 2 < limit 3)…
+  assert.equal(b, false); // …because the blocker reads but never increments
+  assert.equal(tabsUpdateCalls.length, 0);
+});

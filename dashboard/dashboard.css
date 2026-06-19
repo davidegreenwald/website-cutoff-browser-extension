@@ -105,12 +105,10 @@
     fill: var(--chart-bar);
   }
 
-  .chart__bar:focus {
-    outline: 2px solid var(--fg);
-    outline-offset: 1px;
-  }
-
-  .chart--line:focus {
+  /* Only the line chart is focusable (role="img", tabindex=0); the bars are
+     decorative (see charts.js). :focus-visible matches the keyboard-only
+     focus-ring convention in base.css (no ring on a mouse click). */
+  .chart--line:focus-visible {
     outline: 2px solid var(--fg);
     outline-offset: 2px;
   }
