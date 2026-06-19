@@ -199,7 +199,7 @@ function renderTimeChart(summary) {
     chartTime,
     chart,
     isEmpty,
-    'No active time recorded in this range yet.',
+    'No active time spent recorded in this range yet.',
   );
 }
 
@@ -322,12 +322,7 @@ document
   .addEventListener('click', () => browser.runtime.openOptionsPage());
 
 document.getElementById('clear-history').addEventListener('click', async () => {
-  if (
-    !confirm(
-      'Delete all stored visits and active time? Your site list is kept.',
-    )
-  )
-    return;
+  if (!confirm('Delete all stored visits and active time statistics?')) return;
   await browser.storage.local.set({ visitLog: {}, timeLog: {} });
   flashStatus('History cleared');
 });

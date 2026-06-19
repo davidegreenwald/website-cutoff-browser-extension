@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Domain Visit Limiter",
+  "name": "Website Cutoff",
   "version": "0.3.0",
-  "description": "Tracks visits to a custom list of domains and blocks navigation after a daily limit.",
+  "description": "Blocks website access to a custom list after hitting a number of visits. Tracks visit counts and time spent as local data.",
   "minimum_chrome_version": "148",
   "permissions": ["storage", "webNavigation", "alarms", "idle"],
   "host_permissions": ["<all_urls>"],
@@ -15,7 +15,7 @@
     "open_in_tab": true
   },
   "action": {
-    "default_title": "Visit Limiter",
+    "default_title": "Website Cutoff",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",

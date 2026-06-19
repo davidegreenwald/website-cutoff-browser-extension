@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in Domain Visit Limiter. It's a small, vanilla-JS
+Thanks for your interest in Website Cutoff. It's a small, vanilla-JS
 Firefox MV3 extension with **no build step and no runtime dependencies** —
 `npx web-ext` handles lint, run, and build.
 
@@ -44,14 +44,15 @@ the manual test matrix.
 - New pure logic lives in a `*-util.js` module with unit tests where practical.
 - If you changed behavior, walk the relevant rows of the README **Test matrix**.
 - Do **not** bump `version` in `manifest.json` for a feature PR — releases and
-  version bumps are handled by the maintainer (see README → Publishing to AMO).
+  version bumps are handled by the maintainer (see README → Publishing).
 
 ## Scope
 
-This extension is intentionally **Firefox-only** (it depends on
-`webRequestBlocking`, which Chrome MV3 restricts). Chrome support and the items
-under the README's "Out of scope" list are not accepted. If you want to propose
-a new feature, open an issue first so we can agree on scope.
+This extension is **cross-browser** (Firefox + Chrome) from one codebase —
+Firefox blocks with `webRequest`, Chrome redirects with `tabs.update()` (see the
+README's "Firefox vs Chrome" section). Items under the README's "Out of scope"
+list are not accepted. If you want to propose a new feature, open an issue first
+so we can agree on scope.
 
 ## Reporting bugs / security issues
 

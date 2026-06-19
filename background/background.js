@@ -65,7 +65,7 @@ ensureReady();
 ensureReady()
   .then(() => timeTracker.startup())
   .catch((err) =>
-    console.warn('[visit-limiter] time-tracker startup failed:', err),
+    console.warn('[website-cutoff] time-tracker startup failed:', err),
   );
 
 // Cross-browser BLOCKER seam (background/blocker.js). Firefox registers a

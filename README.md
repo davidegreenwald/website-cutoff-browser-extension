@@ -1,4 +1,4 @@
-# Domain Visit Limiter — Firefox & Chrome extension
+# Website Cutoff — Firefox & Chrome extension
 
 Tracks how many times you've arrived at a configured domain in a calendar day and redirects you to a "limit reached" page once you exceed your per-site limit.
 
@@ -32,12 +32,12 @@ Mozilla offers free signing for "unlisted" (private) add-ons via [addons.mozilla
 
 1. **Sign in to AMO** at <https://addons.mozilla.org/> with a Firefox account (free).
 2. **Generate API credentials** at <https://addons.mozilla.org/developers/addon/api/key/> → **Generate new credentials**. You will get a `JWT issuer` and `JWT secret`. Keep these private.
-3. **Decide on the extension ID.** `manifest.json` currently uses a generated UUID (`{6ba82fea-3fe0-4717-98c9-46d44486a574}`), which is a valid AMO ID. **The ID locks to your AMO account permanently on the first sign** — so set it before signing if you'd prefer a human-readable `@`-address. Either form works; pick one and don't change it afterward:
+3. **Confirm the extension ID.** `manifest.json` uses an email-style ID (`website-cutoff@davidgreenwald.com`), which is a valid AMO ID. **The ID locks to your AMO account permanently on the first sign** — so confirm it before signing. Either an `@`-address or a brace-wrapped UUID works; pick one and don't change it afterward:
 
    ```json
    "browser_specific_settings": {
      "gecko": {
-       "id": "{6ba82fea-3fe0-4717-98c9-46d44486a574}",  // or e.g. "visit-limiter@yourdomain.com"
+       "id": "website-cutoff@davidgreenwald.com",  // or e.g. "{6ba82fea-3fe0-4717-98c9-46d44486a574}"
        ...
      }
    }
@@ -52,7 +52,7 @@ Mozilla offers free signing for "unlisted" (private) add-ons via [addons.mozilla
 **Sign:**
 
 ```bash
-cd ~/picard/code/personal-code/firefox-visit-limiter
+cd ~/picard/code/personal-code/website-cutoff-browser-extension
 npx --yes web-ext@latest sign \
   --api-key="<JWT issuer>"   \
   --api-secret="<JWT secret>" \
@@ -78,7 +78,7 @@ The extension now persists across restarts.
 For iterating on the code, use a scratch profile with auto-reload:
 
 ```bash
-cd ~/picard/code/personal-code/firefox-visit-limiter
+cd ~/picard/code/personal-code/website-cutoff-browser-extension
 npx --yes web-ext@latest run --browser-console
 ```
 
@@ -179,7 +179,7 @@ The tag push triggers `release.yml`: lint + unit tests → `web-ext build` → `
 
 ## Configure
 
-Open **Options** from the toolbar popup or `about:addons → Visit Limiter → Preferences`.
+Open **Options** from the toolbar popup or `about:addons → Website Cutoff → Preferences`.
 
 - **Add a site**: enter the domain (e.g. `reddit.com`) and a daily limit. Subdomains are matched automatically — `reddit.com` covers `www.reddit.com`, `old.reddit.com`, `m.reddit.com`.
 - **Edit a limit**: change the number inline; saves after 300ms.
@@ -287,7 +287,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 1. Visit `https://example.com` in two new tabs → popup shows `2 / 3`.
 2. Refresh, then click around within `example.com` → still `2 / 3`.
 3. Navigate to `wikipedia.org`, then back to `example.com` → `3 / 3`.
-4. Try `example.com` once more → redirects to blocked page. Top-left shows the **Visit Limiter** brand (icon + name); message reads *"You have already visited example.com 3 times today. Phew. Take a break."*; two bullets read *"Resets at midnight (Xh Ym)"* and *"Limit: 3 per day"*. There is **no** "go elsewhere" button (the page is a deliberate dead end); the only action is the **Update your limit settings** link, which opens Options.
+4. Try `example.com` once more → redirects to blocked page. Top-left shows the **Website Cutoff** brand (icon + name); message reads *"You have already visited example.com 3 times today. Phew. Take a break."*; two bullets read *"Resets at midnight (Xh Ym)"* and *"Limit: 3 per day"*. There is **no** "go elsewhere" button (the page is a deliberate dead end); the only action is the **Update your limit settings** link, which opens Options.
 5. Press browser **Back** on the blocked page → does **not** loop back to blocked page.
 6. Visit `m.example.com` → counted (subdomain matches); visit `example.org` → not counted.
 7. Add/edit/remove in options → changes apply on next navigation (no reload).
@@ -304,7 +304,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 
 ## Private browsing
 
-Tab IDs in private windows are isolated from normal windows. For the extension to operate in private windows you must enable **Run in Private Windows** in `about:addons → Visit Limiter → Permissions`. Counts in private windows are stored separately only insofar as the tab IDs differ; the visit log itself is global (same `storage.local`).
+Tab IDs in private windows are isolated from normal windows. For the extension to operate in private windows you must enable **Run in Private Windows** in `about:addons → Website Cutoff → Permissions`. Counts in private windows are stored separately only insofar as the tab IDs differ; the visit log itself is global (same `storage.local`).
 
 ## Out of scope
 

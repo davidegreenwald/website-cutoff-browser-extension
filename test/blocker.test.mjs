@@ -34,11 +34,11 @@ function setup({ kind, sites = [], tabState = {}, visitLog = {} }) {
   const addListenerCalls = [];
 
   globalThis.browser.runtime = {
-    id: 'visit-limiter@test',
+    id: 'website-cutoff@test',
     getManifest: () => ({
       permissions: kind === 'firefox' ? FF_PERMS : CHROME_PERMS,
     }),
-    getURL: (path) => `ext://visit-limiter/${path}`,
+    getURL: (path) => `ext://website-cutoff/${path}`,
   };
   globalThis.browser.tabs = {
     async update(tabId, info) {

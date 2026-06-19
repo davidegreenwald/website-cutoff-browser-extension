@@ -2,17 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Visit Limiter — Options</title>
+    <title>Website Cutoff — Options</title>
     <link rel="stylesheet" href="../styles/base.css" />
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main class="wrap">
       <header class="masthead">
-        <h1>Visit Limiter</h1>
+        <h1>Website Cutoff</h1>
         <p class="lede">
-          Add domains you want to limit, and set how many times you can visit
-          each one per day. Visits reset at local midnight.
+          Add sites you want to limit and set the number of allowed visits per
+          day before they're blocked. Visit limits reset daily at midnight.
         </p>
       </header>
 
@@ -116,7 +116,7 @@
             >
             <p id="hint-track-time" class="toggle__hint">
               Records how long each tracked site is the focused tab while you're
-              active (not idle).
+              active.
             </p>
           </div>
         </div>
@@ -135,9 +135,7 @@
         <button id="clear-today" type="button" class="button button--danger">
           Clear today's counts
         </button>
-        <p class="hint">
-          Resets all counters to zero for today, but keeps your site list.
-        </p>
+        <p class="hint">Resets all counters to 0 for today.</p>
       </section>
 
       <p id="status" class="status" aria-live="polite"></p>

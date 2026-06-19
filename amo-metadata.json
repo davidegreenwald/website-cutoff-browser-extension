@@ -1,6 +1,6 @@
 {
   "summary": {
-    "en-US": "Tracks how many times you arrive at chosen sites each day and redirects to a calm \"limit reached\" page past your daily limit. Optional local-only active-time stats. Nothing leaves your browser."
+    "en-US": "Blocks sites on your custom list after a set number of visits a day—give yourself a break from checking the same sites over and over. Optionally tracks visits and active time. Data stays private and local-only."
   },
   "categories": {
     "firefox": ["privacy-security"]
