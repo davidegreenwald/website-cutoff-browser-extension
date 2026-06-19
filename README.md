@@ -266,7 +266,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 14. Toggle **Keep history** off → the dashboard limits to **Today** (7/30-day disabled) and older data is pruned.
 15. Add/edit/remove a site after toggling features → the feature toggles **persist** (not reset).
 16. **Clear all history** in the dashboard → charts empty; visit-count limiting still works.
-17. Run `node --test test/*.test.mjs` → all 11 test files pass: pure helpers (analytics, visit/time logs & retention window, midnight split, domain matching, the visit-transition + `forward_back` non-count decision, the cross-browser blocker decision, settings migration, display/chart math), the CSS↔JS class contract, and the time-tracker integration suite (credit accounting, idle-trim, heartbeat, gap discard).
+17. Run `node --test test/*.test.mjs` → all 12 test files pass: pure helpers (analytics, visit/time logs & retention window, midnight split, domain matching, the visit-transition + `forward_back` non-count decision, the cross-browser blocker decision, settings migration, display/chart math), the per-tab tab-state map (incl. the atomic startup backfill), the CSS↔JS class + JS↔HTML id contract, and the time-tracker integration suite (credit accounting, idle-trim, heartbeat, gap discard).
 
 ## Private browsing
 

@@ -84,7 +84,20 @@ Firefox is now ready for automated updates. AMO reviews asynchronously and distr
 3. **Submit by hand** in the dashboard:
    - **Add new item** → upload `chrome.zip`.
    - Fill in listing details, **category: Productivity**, and screenshots.
-   - No privacy policy required. Submit. This **locks the extension ID**.
+   - **Permission justifications.** CWS review prompts for these (the broad
+     `host_permissions` + `webNavigation` trigger it). Ready-to-paste:
+     - *`<all_urls>` host permission*: "The user chooses which domains to limit at
+       runtime, so the set of sites can't be enumerated in the manifest. The
+       extension reads only the URL/hostname of the active navigation to match it
+       against the user's own list. It makes no network requests and sends no data
+       anywhere — all storage is local (`storage.local`/`storage.session`)."
+     - *`webNavigation`*: "Detect when a tab arrives at one of the user's tracked
+       domains, to count the visit and redirect once the daily limit is exceeded."
+     - *`idle`*: "Pause optional active-time tracking when the OS reports the user
+       is idle or the screen is locked. Analytics only; never blocks a site."
+     - *Remote code*: "No. No remote code; plain JS bundled in the package."
+   - No privacy policy required (no data leaves the browser). Submit. This
+     **locks the extension ID**.
    - Copy the **item ID** from the dashboard URL — you need it as a secret below.
 
 4. **Get API credentials.** Follow the [chrome-webstore-upload-keys guide](https://github.com/fregante/chrome-webstore-upload-keys) to obtain a **client ID**, **client secret**, and **refresh token**.

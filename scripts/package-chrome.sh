@@ -57,7 +57,11 @@ for dir in "${RUNTIME_DIRS[@]}"; do
         exit 1
     fi
     echo "Syncing ${dir}/"
-    rsync -a --delete "${ROOT_DIR}/${dir}/" "${OUT_DIR}/${dir}/"
+    # Exclude OS/editor junk so it can't leak into the Chrome Web Store bundle
+    # (matches web-ext's ignore hygiene on the Firefox side).
+    rsync -a --delete \
+        --exclude='.DS_Store' --exclude='Thumbs.db' --exclude='*.swp' \
+        "${ROOT_DIR}/${dir}/" "${OUT_DIR}/${dir}/"
 done
 
 echo "Installing Chrome manifest as manifest.json"

@@ -27,6 +27,9 @@ export async function addTime(domain, ms, dayKey = todayKey()) {
 }
 
 // Read-only: { "YYYY-MM-DD": ms } for a domain (whatever is currently stored).
+// Production reads the time log via dashboard/analytics.js (whole-log reads), so
+// the only callers are the time-log tests — this is the read-side regression
+// guard that pins the storage shape, not dead code (keep the export).
 export async function queryTime(domain) {
   const { timeLog = {} } = await browser.storage.local.get('timeLog');
   return timeLog[domain] || {};

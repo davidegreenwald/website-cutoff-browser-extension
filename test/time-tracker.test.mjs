@@ -190,3 +190,35 @@ test('no session on an untracked active tab', async () => {
   await t.tracker.startup();
   assert.equal(await sessionDomain(), null);
 });
+
+test('credit is written AFTER the session pointer advances (interrupt-safe: never double-credits)', async () => {
+  const t = await setupTracker('interrupt');
+  await t.tracker.startup(); // opens the reddit session
+  const key = todayKey(new Date(t.clockBase));
+
+  // Record the order of the two stores' writes during the next transition.
+  const order = [];
+  const sess = globalThis.browser.storage.session;
+  const loc = globalThis.browser.storage.local;
+  const origSessionSet = sess.set.bind(sess);
+  const origLocalSet = loc.set.bind(loc);
+  sess.set = async (obj) => {
+    if ('activeSession' in obj) order.push('pointer');
+    return origSessionSet(obj);
+  };
+  loc.set = async (obj) => {
+    if ('timeLog' in obj) order.push('credit');
+    return origLocalSet(obj);
+  };
+
+  t.advance(60_000);
+  t.state.activeUrl = 'https://example.org/'; // leave the tracked domain
+  await t.listeners.updated(0, { url: t.state.activeUrl }, { active: true });
+  await t.tracker.recomputeLocked();
+
+  // Marker-first: the activeSession pointer is cleared BEFORE the credit lands,
+  // so a context death between the two writes loses the in-flight slice instead
+  // of re-crediting [oldStart, now) on the next wake (which would inflate totals).
+  assert.deepEqual(order, ['pointer', 'credit']);
+  assert.equal(await creditedMs('reddit.com', key), 60_000); // credited exactly once
+});

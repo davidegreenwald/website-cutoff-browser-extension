@@ -17,8 +17,19 @@
 
 import { todayKey } from '../background/visit-log.js';
 
+// Coerce a stored time-log bucket to a safe non-negative number. addTime only
+// ever writes clean non-negative integers, but a corrupted storage.local (a
+// manual edit, another extension, a partial write) could hold a string / NaN /
+// negative — and one bad bucket would NaN-poison every total below. Mirrors the
+// timestamp validation the visit-log paths already apply, so the time log gets
+// the same defensive read.
+const num = (v) =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+
 // Day keys for the last `range` days (inclusive of today), oldest-first.
-export function lastNDayKeys(range, now = new Date()) {
+// Internal helper (NOT exported): every public aggregator below derives its day
+// window from this, but nothing outside analytics.js needs it.
+function lastNDayKeys(range, now = new Date()) {
   const keys = [];
   for (let i = range - 1; i >= 0; i--) {
     const d = new Date(now);
@@ -60,7 +71,7 @@ export function summaryByDomain(
     }
     const dayMap = timeLog[domain] || {};
     let ms = 0;
-    for (const k of keys) ms += dayMap[k] || 0;
+    for (const k of keys) ms += num(dayMap[k]);
     return { domain, visits, ms };
   });
 }
@@ -80,7 +91,7 @@ export function dailySeriesForDomain(
   return keys.map((date) => ({
     date,
     visits: vmap.get(date) || 0,
-    ms: dayMap[date] || 0,
+    ms: num(dayMap[date]),
   }));
 }
 
@@ -100,7 +111,7 @@ export function dailySeriesOverall(
       ms = 0;
     domains.forEach((domain, i) => {
       visits += vmaps[i].get(date) || 0;
-      ms += (timeLog[domain] || {})[date] || 0;
+      ms += num((timeLog[domain] || {})[date]);
     });
     return { date, visits, ms };
   });
@@ -129,6 +140,12 @@ export function totalsFromSeries(series, range) {
   };
 }
 
+// Convenience wrapper that computes the overall series internally for the
+// full-arg signature. render() (dashboard.js) calls totalsFromSeries directly on
+// a once-computed series, so the ONLY callers of this wrapper are the analytics
+// tests — it is retained as the canonical single-call entry point + a regression
+// guard, NOT dead code. (A no-unused-exports sweep will keep re-flagging it; keep
+// the export.)
 export function totals(visitLog, timeLog, sites, range, now = new Date()) {
   return totalsFromSeries(
     dailySeriesOverall(visitLog, timeLog, sites, range, now),
@@ -148,6 +165,9 @@ export function busiestDayFromSeries(series) {
   return { byVisits };
 }
 
+// Convenience wrapper (see totals above): full-arg signature, recomputes the
+// series. render() uses busiestDayFromSeries directly, so the only callers are
+// the analytics tests — kept as the public API + regression guard, not dead code.
 export function busiestDay(visitLog, timeLog, sites, range, now = new Date()) {
   return busiestDayFromSeries(
     dailySeriesOverall(visitLog, timeLog, sites, range, now),

@@ -42,6 +42,14 @@ function canBlockWithWebRequest() {
 // Shared block decision — reads tab-state + visit log, writes nothing. Returns
 // { domain, count, limit } when this navigation should be blocked, else null.
 // Mirrors the original onBeforeRequest checks exactly, so both paths agree.
+//
+// Soft limit by design: the count is read here OUTSIDE the per-tab commit lock
+// (background.js onCommitted), so two near-simultaneous arrivals onto the same
+// domain in DIFFERENT tabs can both read count == limit-1 and both pass — letting
+// the limit overshoot by +1 in that rare race. Accepted: this is a gentle
+// re-visit nudge, not hard enforcement, and the very next arrival blocks. Making
+// it exact would mean serializing all cross-tab arrivals to a domain through a
+// shared per-domain read→decide→record lock — not worth it at this scale.
 async function decideBlock(url, tabId) {
   const settings = _getSettings();
   if (!settings.sites.length) return null;
@@ -61,12 +69,17 @@ async function decideBlock(url, tabId) {
 }
 
 function blockedUrl({ domain, count, limit }) {
-  return (
-    browser.runtime.getURL('blocked/blocked.html') +
-    `?domain=${encodeURIComponent(domain)}` +
-    `&count=${count}` +
-    `&limit=${limit}`
-  );
+  // URLSearchParams encodes every value uniformly (domain is the user-entered
+  // host; count/limit are our own integers) — no hand-built query string, and no
+  // trusted-provenance assumption on count/limit. blocked.js reads these back
+  // with URLSearchParams, so the encoding round-trips.
+  const u = new URL(browser.runtime.getURL('blocked/blocked.html'));
+  u.search = new URLSearchParams({
+    domain,
+    count: String(count),
+    limit: String(limit),
+  }).toString();
+  return u.toString();
 }
 
 // Firefox path: cancel + redirect pre-commit. Read-only w.r.t. logs/tab-state.

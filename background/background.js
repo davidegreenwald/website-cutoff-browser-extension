@@ -166,8 +166,10 @@ browser.tabs.onRemoved.addListener((tabId) => clearTabDomain(tabId));
 // ──────────────────────────────────────────────────────────────────────
 async function startupBackfill() {
   _settings = await loadSettings();
-  const tabs = await browser.tabs.query({});
-  await backfillTabState(tabs, _settings.sites);
+  // Pass the query as a FUNCTION so tabs.query() runs INSIDE the tabState lock —
+  // atomic snapshot+replace vs an onCommitted write that races startup (MV3 gives
+  // no ordering guarantee that startup finishes first). See tab-state.js.
+  await backfillTabState(() => browser.tabs.query({}), _settings.sites);
   const days = _settings.retainHistory ? RETENTION_DAYS : 1;
   await pruneOldDays(days);
   await pruneTimeLog(days);

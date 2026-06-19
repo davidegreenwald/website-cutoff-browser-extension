@@ -32,6 +32,7 @@ import {
   UNKNOWN,
 } from './time-util.js';
 import { addTime } from './time-log.js';
+import { withLock } from './storage-lock.js';
 
 const IDLE_INTERVAL_SEC = 15; // idle detection threshold (min allowed)
 const IDLE_INTERVAL_MS = IDLE_INTERVAL_SEC * 1000;
@@ -69,34 +70,46 @@ export function initTimeTracker(getSettings, ensureReady) {
 }
 
 // Re-evaluate from live state (used at startup and after a settings change).
-// Also reconciles the heartbeat alarm with the current trackTime flag.
+// Also reconciles the heartbeat alarm with the current trackTime flag. Awaits
+// BOTH the alarm reconcile and the session recompute so callers (and tests) can
+// rely on the alarm state being settled on return (the two run on separate locks
+// — see _syncHeartbeat — so awaiting both is not a self-deadlock).
 export function recomputeLocked() {
-  _syncHeartbeat();
-  return _withSessionLock(_recompute);
+  return Promise.all([_syncHeartbeat(), _withSessionLock(_recompute)]);
 }
 
 // Startup: storage.session is empty after a restart, so this just opens a
 // session if the user is currently active on a tracked domain.
 export async function startup() {
-  _syncHeartbeat();
-  await _withSessionLock(_recompute);
+  await Promise.all([_syncHeartbeat(), _withSessionLock(_recompute)]);
 }
 
 // Create the heartbeat alarm only while trackTime is on, and only if missing
 // (initTimeTracker re-runs on every event-page wake; an unconditional create
 // would reset the alarm's next-fire and could starve the checkpoint). Clearing
 // it when the feature is off stops the once-a-minute wake of the event page.
-async function _syncHeartbeat() {
-  try {
-    await _ensureReady(); // rehydrate settings before reading trackTime (cold wake)
-    const on = _getSettings().trackTime !== false;
-    const existing = await browser.alarms.get(HEARTBEAT_ALARM);
-    if (on && !existing)
-      await browser.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
-    else if (!on && existing) await browser.alarms.clear(HEARTBEAT_ALARM);
-  } catch {
-    /* alarms unavailable — non-fatal; transitions still credit on stop */
-  }
+//
+// Runs OUTSIDE _withSessionLock (recomputeLocked/startup call it BEFORE acquiring
+// the session lock): it touches only the alarms registry — a resource disjoint
+// from the activeSession state the session lock guards — so it doesn't belong on
+// that lock. It IS serialized on its own 'heartbeatAlarm' chain, because the
+// get→create/clear is a check-then-act: two concurrent calls (e.g. a fast
+// trackTime off→on toggle) could otherwise interleave and leave the alarm in the
+// wrong state (feature on, but no alarm armed). Don't move it onto the session
+// lock — that would needlessly serialize alarm I/O behind session mutations.
+function _syncHeartbeat() {
+  return withLock('heartbeatAlarm', async () => {
+    try {
+      await _ensureReady(); // rehydrate settings before reading trackTime (cold wake)
+      const on = _getSettings().trackTime !== false;
+      const existing = await browser.alarms.get(HEARTBEAT_ALARM);
+      if (on && !existing)
+        await browser.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
+      else if (!on && existing) await browser.alarms.clear(HEARTBEAT_ALARM);
+    } catch {
+      /* alarms unavailable — non-fatal; transitions still credit on stop */
+    }
+  });
 }
 
 // ── Active-domain resolution (fully live; never trusts stale state) ───────
@@ -135,10 +148,18 @@ async function _recompute() {
   const have = activeSession ? activeSession.domain : null;
   if (want === have) return; // no change (incl. both null)
   const now = Date.now(); // one clock read: credit-end == new start
-  if (have !== null) await _credit(activeSession, now);
+  // Marker-first: advance the session pointer BEFORE crediting the old slice.
+  // The pointer (storage.session) and the credit (storage.local timeLog) are two
+  // separate stores, so a context death (Chrome SW crash/kill) can land between
+  // them. Writing the pointer first means an interruption loses at most the
+  // in-flight slice [oldStart, now); writing the credit first would RE-credit
+  // that slice on the next wake (activeSession still holds oldStart), silently
+  // inflating totals on every resume. Time tracking is analytics-only, so the
+  // correct bias is to fail toward a small loss, never toward inflation.
   await browser.storage.session.set({
     activeSession: want !== null ? { domain: want, startMs: now } : null,
   });
+  if (activeSession) await _credit(activeSession, now);
 }
 
 // Credit a finished/checkpointed session up to asOfMs, then clear it.
@@ -146,8 +167,11 @@ async function _stopAsOf(asOfMs) {
   const { activeSession = null } =
     await browser.storage.session.get('activeSession');
   if (!activeSession) return;
-  await _credit(activeSession, asOfMs);
+  // Marker-first (see _recompute): clear the pointer BEFORE crediting, so an
+  // interruption between the two store writes drops the in-flight slice instead
+  // of re-crediting it on the next wake.
   await browser.storage.session.set({ activeSession: null });
+  await _credit(activeSession, asOfMs);
 }
 
 // Write the creditable slice of [startMs, nowMs) to the time log, split across
@@ -203,6 +227,14 @@ try {
 let _focusDebounce = null;
 browser.windows.onFocusChanged.addListener(() => {
   // Debounce so the platform's NONE→newId double-fire collapses to one recompute.
+  // Tradeoff (accepted, analytics-only): setTimeout is NOT durable on Chrome's
+  // ephemeral service worker. Chrome terminates the SW after ~30s idle, and a
+  // known idle-timer-reset bug can drop a short timer (~1% at 250ms); if the SW
+  // is evicted during this window the recompute is simply lost, and the credit
+  // end is captured up to FOCUS_DEBOUNCE_MS late (_recompute reads Date.now()
+  // live when it finally runs). The 1-min heartbeat backstops it, and
+  // chrome.alarms (30s minimum) can't drive a sub-second debounce — so the
+  // sub-second skew isn't worth a port-keepalive workaround.
   if (_focusDebounce !== null) clearTimeout(_focusDebounce);
   _focusDebounce = setTimeout(() => {
     _focusDebounce = null;

@@ -14,9 +14,13 @@ export function fmtHMS(seconds) {
 }
 
 // The SINGLE ms→display rounding site: analytics.js carries MILLISECONDS end to
-// end and we floor to whole seconds exactly once here, so the card / bar / trend
-// totals all reconcile to the same underlying ms. (popup.js has a seconds-based
-// mirror, fmtDuration, because it's a classic <script> and can't import this.)
+// end and we floor to whole seconds exactly once here. So each displayed figure
+// is floored exactly once from its OWN underlying ms (no per-segment double-floor
+// drift). This does NOT make independently-floored siblings sum exactly — e.g.
+// the per-site bars vs the card total can differ by up to (n-1)s — which is
+// inherent to flooring and accepted for analytics-only display. (popup.js has a
+// seconds-based mirror, fmtDuration, because it's a classic <script> and can't
+// import this.)
 export function fmtMs(ms) {
   return fmtHMS(ms / 1000);
 }

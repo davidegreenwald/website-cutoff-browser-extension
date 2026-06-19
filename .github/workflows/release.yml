@@ -31,6 +31,19 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # CWS secrets mapped at JOB level (NOT step level) so the Chrome publish
+    # step's `if:` can read CWS_CLIENT_ID reliably. A step's own `env:` applies
+    # only WHILE that step executes, but `if:` is evaluated BEFORE the step runs —
+    # a step-level env var reads empty at if-eval time and would skip the publish
+    # even when the secret IS set (Chrome would silently never publish). Job-level
+    # env is in the context before any step's `if`. (GitHub Actions contexts: `env`
+    # is available at jobs.<id>.steps.if; `secrets` is not, so we can't test the
+    # secret directly in the condition.)
+    env:
+      CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+      CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -124,11 +137,9 @@ jobs:
       # --publisher-id / PUBLISHER_ID. (Verified against fregante/chrome-webstore-
       # upload-cli v3.5.0 README + v4.0.0 release notes.)
       - name: Publish to Chrome Web Store
-        env:
-          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
-          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
-          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
-          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        # if: reads the JOB-level env: above (see that comment) — a step's own
+        # env: is not yet applied when its if: is evaluated, so the gate MUST read
+        # job-level env. The run: below uses the same vars (available at exec time).
         if: ${{ env.CWS_CLIENT_ID != '' }}
         run: |
           npx --yes chrome-webstore-upload-cli@3 upload \
