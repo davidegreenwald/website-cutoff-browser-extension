@@ -38,7 +38,12 @@
 
       <section class="card">
         <h2>Add a site</h2>
-        <form id="add-site" class="field-grid" autocomplete="off">
+        <!-- novalidate: options.js owns validation. Its normalizer intentionally
+             accepts forms native constraints would reject pre-submit (uppercase,
+             https:// prefixes, pasted paths) and then lowercases/strips them, so
+             a native `pattern` would block valid input before the JS runs. The
+             JS validators (validateDomain/validateLimit) give specific messages. -->
+        <form id="add-site" class="field-grid" autocomplete="off" novalidate>
           <label class="field">
             <span class="field__label">Domain</span>
             <input
@@ -47,7 +52,6 @@
               class="control field__input"
               placeholder="reddit.com"
               required
-              pattern="[a-z0-9][a-z0-9.\-]*\.[a-z]{2,}"
             />
           </label>
           <label class="field">

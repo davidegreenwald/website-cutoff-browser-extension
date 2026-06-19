@@ -36,7 +36,7 @@ test('addTime rounds fractional ms', async () => {
   assert.equal((await queryTime('x.com'))['2026-06-13'], 1500);
 });
 
-test('concurrent addTime for the same domain does not lose updates (per-domain lock)', async () => {
+test('concurrent addTime for the same domain accumulates without loss (shared timeLog lock)', async () => {
   installStorage();
   await Promise.all([
     addTime('r.com', 100, '2026-06-13'),
@@ -44,6 +44,21 @@ test('concurrent addTime for the same domain does not lose updates (per-domain l
     addTime('r.com', 100, '2026-06-13'),
   ]);
   assert.equal((await queryTime('r.com'))['2026-06-13'], 300);
+});
+
+// Regression for the shared 'timeLog' key lock (H1): concurrent flushes for
+// DIFFERENT domains read-modify-write the same timeLog object, so a per-domain
+// lock would clobber. The shared key lock serializes them. (Fails per-domain.)
+test('concurrent addTime across different domains does not lose writes (shared timeLog lock)', async () => {
+  installStorage();
+  await Promise.all([
+    addTime('a.com', 100, '2026-06-13'),
+    addTime('b.com', 100, '2026-06-13'),
+    addTime('c.com', 100, '2026-06-13'),
+  ]);
+  assert.equal((await queryTime('a.com'))['2026-06-13'], 100);
+  assert.equal((await queryTime('b.com'))['2026-06-13'], 100);
+  assert.equal((await queryTime('c.com'))['2026-06-13'], 100);
 });
 
 test('pruneOldDays keeps the rolling window and drops emptied domains', async () => {

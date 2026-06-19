@@ -11,11 +11,18 @@ export function resolveTrackedDomain(url, sites) {
     return null;
   }
   if (!hostname) return null;
+  // Most-specific match wins: with overlapping entries (e.g. reddit.com AND
+  // old.reddit.com), the LONGEST matching domain owns the host so resolution is
+  // deterministic rather than dependent on array order. For the common case (no
+  // overlap) there is at most one match, so this is identical to first-match.
+  let best = null;
   for (const { domain } of sites) {
     if (!domain) continue;
-    if (hostname === domain || hostname.endsWith('.' + domain)) return domain;
+    if (hostname === domain || hostname.endsWith('.' + domain)) {
+      if (!best || domain.length > best.length) best = domain;
+    }
   }
-  return null;
+  return best;
 }
 
 // Skip our own extension pages so we never count or block them.

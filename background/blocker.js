@@ -100,9 +100,24 @@ export function initBlocker({ getSettings, ensureReady } = {}) {
 //   • Chrome (tabsUpdate mode): if this committed navigation is a fresh
 //     at-limit transition, redirect the tab to the blocked page and return
 //     true so the caller skips recording (a blocked arrival must not count).
+//
+// Chrome history caveat (do NOT "fix" with loadReplace): tabs.update() is
+// POST-commit, so the at-limit URL has already entered the tab's session
+// history. Firefox's tabs.update `loadReplace` would drop it, but loadReplace is
+// Firefox-only and THROWS "Unexpected property" on Chrome (MDN BCD #15412), and
+// Chrome exposes no history-replacing redirect short of declarativeNetRequest —
+// which can't model this extension's "only re-arrival counts, refresh is free"
+// rule (it's per-request/stateless; no-initiator main_frame nav is mis-typed
+// thirdParty, so it would wrongly block reloads — WECG #731). So instead we let
+// Back/Forward through: a 'forward_back' navigation is history traversal, not a
+// fresh arrival, so blocking it would just bounce the user between the at-limit
+// page and the blocked page in a loop. Exempting it breaks the loop with no new
+// permission and no change to the counting model. Firefox is unaffected (it
+// blocks pre-commit, so its history never holds the at-limit URL).
 export async function interceptNavigation(details) {
   if (_mode !== 'tabsUpdate') return false;
   if (details.tabId < 0) return false;
+  if (details.transitionQualifiers?.includes('forward_back')) return false;
   const hit = await decideBlock(details.url, details.tabId);
   if (!hit) return false;
   await browser.tabs.update(details.tabId, { url: blockedUrl(hit) });

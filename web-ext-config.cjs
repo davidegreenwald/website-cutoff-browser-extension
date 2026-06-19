@@ -2,7 +2,7 @@
 // Docs: https://extensionworkshop.com/documentation/develop/web-ext-command-reference/
 
 module.exports = {
-  // Don't bundle the plan file, dev tooling, or junk into the .zip
+  // Don't bundle dev tooling or junk into the .zip
   ignoreFiles: [
     'web-ext-artifacts',
     '*.md',
@@ -26,7 +26,6 @@ module.exports = {
     '.husky',
     'amo-metadata.json', // AMO release metadata for `web-ext sign`, not extension code
     'LICENSE',
-    'i-want-to-open-snug-boot.md', // plan file (already covered by *.md, listed for clarity)
     // Chrome-target artifacts (cross-browser seam) — never part of the Firefox package.
     // (The unpacked Chrome build lands in web-ext-artifacts/, already ignored.)
     'manifest.chrome.json',

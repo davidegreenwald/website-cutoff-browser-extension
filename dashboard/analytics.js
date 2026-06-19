@@ -3,10 +3,13 @@
 // No browser.*, no storage, no DOM — every function is (plainData, range, now)
 // → value, so it is unit-testable with literal fixtures under `node --test`.
 //
-// Units: the time log stores MILLISECONDS; these functions return SECONDS,
-// flooring ms→s once at the aggregation boundary (the single rounding site).
-// `range` = number of days inclusive of today (1 = Today, 7, 30). `now` is
-// injectable for testing; it defaults to the current time.
+// Units: the time log stores MILLISECONDS and these functions return and sum
+// MILLISECONDS end to end — no rounding happens here. Callers floor ms→seconds
+// exactly once at the display boundary (dashboard.js fmtMs), so the per-site,
+// per-day, card, and trend totals all reconcile to the same underlying ms
+// (flooring at multiple grouping boundaries would let them disagree by sub-
+// second remainders). `range` = number of days inclusive of today (1 = Today,
+// 7, 30). `now` is injectable for testing; it defaults to the current time.
 //
 // Data-model note: visit-log entries are ISO timestamps, so hour-of-day is
 // derivable (hourOfDayVisits). The time log is per-DAY integer buckets with no
@@ -39,7 +42,7 @@ function visitsByDay(arr) {
 }
 
 // Per-domain rollup for the summary table + bar charts. One row per site, in
-// the given sites order. → [{ domain, visits, seconds }]
+// the given sites order. → [{ domain, visits, ms }]
 export function summaryByDomain(
   visitLog,
   timeLog,
@@ -58,11 +61,11 @@ export function summaryByDomain(
     const dayMap = timeLog[domain] || {};
     let ms = 0;
     for (const k of keys) ms += dayMap[k] || 0;
-    return { domain, visits, seconds: Math.floor(ms / 1000) };
+    return { domain, visits, ms };
   });
 }
 
-// Daily series for ONE domain. → [{ date, visits, seconds }] oldest-first,
+// Daily series for ONE domain. → [{ date, visits, ms }] oldest-first,
 // length === range, zero-filled.
 export function dailySeriesForDomain(
   visitLog,
@@ -77,7 +80,7 @@ export function dailySeriesForDomain(
   return keys.map((date) => ({
     date,
     visits: vmap.get(date) || 0,
-    seconds: Math.floor((dayMap[date] || 0) / 1000),
+    ms: dayMap[date] || 0,
   }));
 }
 
@@ -99,7 +102,7 @@ export function dailySeriesOverall(
       visits += vmaps[i].get(date) || 0;
       ms += (timeLog[domain] || {})[date] || 0;
     });
-    return { date, visits, seconds: Math.floor(ms / 1000) };
+    return { date, visits, ms };
   });
 }
 
@@ -107,20 +110,21 @@ export function dailySeriesOverall(
 // totals() so a render that already holds the series (see dashboard.render)
 // derives totals + busiestDay without recomputing dailySeriesOverall.
 // avg* divide by `range` calendar days; activeDays = days with any visit or time.
+// Returns MILLISECONDS (totalMs/avgMsPerDay); the display layer floors to seconds.
 export function totalsFromSeries(series, range) {
   let totalVisits = 0,
-    totalSeconds = 0,
+    totalMs = 0,
     activeDays = 0;
   for (const d of series) {
     totalVisits += d.visits;
-    totalSeconds += d.seconds;
-    if (d.visits > 0 || d.seconds > 0) activeDays++;
+    totalMs += d.ms;
+    if (d.visits > 0 || d.ms > 0) activeDays++;
   }
   return {
     totalVisits,
-    totalSeconds,
+    totalMs,
     avgVisitsPerDay: range > 0 ? totalVisits / range : 0,
-    avgSecondsPerDay: range > 0 ? totalSeconds / range : 0,
+    avgMsPerDay: range > 0 ? totalMs / range : 0,
     activeDays,
   };
 }

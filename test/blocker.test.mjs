@@ -101,6 +101,22 @@ test('Chrome: a fresh at-limit arrival is redirected and reported blocked', asyn
   assert.match(tabsUpdateCalls[0].info.url, /limit=3/);
 });
 
+test('Chrome: a Back/Forward navigation to an at-limit site is NOT re-blocked (breaks the loop)', async () => {
+  const { tabsUpdateCalls } = setup({
+    kind: 'chrome',
+    sites: [{ domain: 'reddit.com', limit: 3 }],
+    visitLog: { 'reddit.com': todayStamps(3) }, // at limit
+    tabState: { 7: 'wikipedia.org' }, // would be a fresh transition…
+  });
+  const blocked = await blocker.interceptNavigation({
+    tabId: 7,
+    url: 'https://www.reddit.com/r/x',
+    transitionQualifiers: ['forward_back'], // …but it's a Back/Forward traversal
+  });
+  assert.equal(blocked, false); // not blocked → no redirect → no bounce loop
+  assert.equal(tabsUpdateCalls.length, 0);
+});
+
 test('Chrome: a refresh / in-site navigation on the same domain is never blocked', async () => {
   const { tabsUpdateCalls } = setup({
     kind: 'chrome',

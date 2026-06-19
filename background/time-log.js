@@ -9,14 +9,15 @@
 // to the visit log; the two logs can never disagree about which day a moment is.
 
 import { todayKey, isWithinRetention, RETENTION_DAYS } from './visit-log.js';
+import { withLock } from './storage-lock.js';
 
 // Add `ms` milliseconds of active time to a domain on a given day key.
-// Read-modify-write is serialized per domain (mirrors visit-log's _withDomainLock)
-// so concurrent flushes for the same domain can't lose updates.
+// Read-modify-write is serialized on the shared 'timeLog' key lock so concurrent
+// flushes — for the same OR different domains — can't clobber each other's write.
 export async function addTime(domain, ms, dayKey = todayKey()) {
   const add = Math.max(0, Math.round(ms));
   if (add === 0) return;
-  await _withDomainLock(domain, async () => {
+  await withLock('timeLog', async () => {
     const { timeLog = {} } = await browser.storage.local.get('timeLog');
     const days = timeLog[domain] || {};
     days[dayKey] = (days[dayKey] || 0) + add;
@@ -34,34 +35,29 @@ export async function queryTime(domain) {
 // Prune the time log to a rolling `days`-day window (default 30). Pass days = 1
 // to keep only today (used when "Keep history" is off). Empty domains dropped.
 export async function pruneOldDays(days = RETENTION_DAYS) {
-  const { timeLog = {} } = await browser.storage.local.get('timeLog');
-  let changed = false;
-  for (const domain of Object.keys(timeLog)) {
-    const dayMap = timeLog[domain];
-    for (const dk of Object.keys(dayMap)) {
-      if (!isWithinRetention(dk, days)) {
-        delete dayMap[dk];
+  await withLock('timeLog', async () => {
+    const { timeLog = {} } = await browser.storage.local.get('timeLog');
+    let changed = false;
+    for (const domain of Object.keys(timeLog)) {
+      const dayMap = timeLog[domain];
+      for (const dk of Object.keys(dayMap)) {
+        if (!isWithinRetention(dk, days)) {
+          delete dayMap[dk];
+          changed = true;
+        }
+      }
+      if (Object.keys(dayMap).length === 0) {
+        delete timeLog[domain];
         changed = true;
       }
     }
-    if (Object.keys(dayMap).length === 0) {
-      delete timeLog[domain];
-      changed = true;
-    }
-  }
-  if (changed) await browser.storage.local.set({ timeLog });
+    if (changed) await browser.storage.local.set({ timeLog });
+  });
 }
 
-// Per-domain promise chain to serialize read-modify-write on timeLog[domain].
-const _locks = new Map();
-function _withDomainLock(domain, fn) {
-  const prev = _locks.get(domain) || Promise.resolve();
-  const next = prev.then(fn, fn);
-  _locks.set(
-    domain,
-    next.finally(() => {
-      if (_locks.get(domain) === next) _locks.delete(domain);
-    }),
-  );
-  return next;
+// Wipe the entire time log (dashboard "Clear all history"), under the lock.
+export async function clearAllTime() {
+  await withLock('timeLog', async () => {
+    await browser.storage.local.set({ timeLog: {} });
+  });
 }

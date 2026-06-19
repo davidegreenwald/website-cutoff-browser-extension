@@ -7,6 +7,8 @@ import {
   countOnDay,
   recordVisit,
   pruneOldDays,
+  clearTodayVisits,
+  clearAllVisits,
   RETENTION_DAYS,
   todayKey,
 } from './visit-log.js';
@@ -17,7 +19,7 @@ import {
   backfillTabState,
 } from './tab-state.js';
 import * as timeTracker from './time-tracker.js';
-import { pruneOldDays as pruneTimeLog } from './time-log.js';
+import { pruneOldDays as pruneTimeLog, clearAllTime } from './time-log.js';
 import * as blocker from './blocker.js';
 
 // In-memory settings cache. The two hot listeners read this every navigation;
@@ -28,10 +30,6 @@ let _settings = {
   retainHistory: true,
   showDashboard: true,
 };
-
-// Inject the live settings cache into the time tracker (synchronous, so its
-// top-level listeners have a settings source as soon as events fire).
-timeTracker.initTimeTracker(() => _settings);
 
 // Memoized one-time init. On Chrome the background is an ephemeral service
 // worker: it can be torn down after ~30s idle and re-spawned by an event,
@@ -49,14 +47,31 @@ function ensureReady() {
       // session (so toggling time tracking off immediately flushes any open
       // session).
       onSettingsChanged((s) => {
+        const wasRetaining = _settings.retainHistory;
         _settings = s;
         timeTracker.recomputeLocked();
+        // Honor "Keep history" off immediately: prune to today-only now rather
+        // than waiting for the next startup / midnight alarm, so the 30-day data
+        // the user just opted out of keeping is dropped right away. Runs under
+        // the shared per-key locks (pruneOldDays/pruneTimeLog), so it can't race
+        // a concurrent record/addTime.
+        if (wasRetaining && s.retainHistory === false) {
+          pruneOldDays(1);
+          pruneTimeLog(1);
+        }
       });
     })();
   }
   return _readyPromise;
 }
 ensureReady();
+
+// Inject the live settings cache AND the readiness gate into the time tracker.
+// Declared AFTER ensureReady/_readyPromise so initTimeTracker's synchronous
+// _syncHeartbeat() (which awaits ensureReady) can't hit the let-binding's
+// temporal dead zone. The tracker's own listeners are already registered at
+// import; this only injects the getter+gate and arms the heartbeat.
+timeTracker.initTimeTracker(() => _settings, ensureReady);
 
 // Start time tracking AFTER settings load, but deliberately decoupled from the
 // hot-path gate above: ensureReady() resolves on settings alone, so a
@@ -145,10 +160,22 @@ function nextMidnightMs() {
   d.setHours(24, 0, 5, 0); // 5s past midnight to dodge clock-skew edges
   return d.getTime();
 }
-browser.alarms.create('midnight-prune', {
-  when: nextMidnightMs(),
-  periodInMinutes: 24 * 60,
-});
+// Get-before-create (mirrors the heartbeat alarm): on Chrome this top-level code
+// re-runs on every service-worker cold wake, and an unconditional create() would
+// reset the alarm's next-fire each time. Create it only if missing so the daily
+// schedule isn't perpetually pushed forward.
+(async () => {
+  try {
+    if (!(await browser.alarms.get('midnight-prune'))) {
+      browser.alarms.create('midnight-prune', {
+        when: nextMidnightMs(),
+        periodInMinutes: 24 * 60,
+      });
+    }
+  } catch {
+    /* alarms unavailable — non-fatal; prune also runs at startup */
+  }
+})();
 browser.alarms.onAlarm.addListener(async (a) => {
   if (a.name === 'midnight-prune') {
     await ensureReady();
@@ -166,6 +193,17 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
   // (popup/options/dashboard). Web pages can't reach this in Firefox today,
   // but this future-proofs against a content script being added later.
   if (sender.id !== browser.runtime.id) return;
+  // Cross-context log mutations from the options/dashboard pages are routed here
+  // so they run under the background's per-key storage locks (a lock held in
+  // another context can't serialize against background writes). See storage-lock.js.
+  if (msg && msg.type === 'clearToday') {
+    await clearTodayVisits();
+    return { ok: true };
+  }
+  if (msg && msg.type === 'clearAll') {
+    await Promise.all([clearAllVisits(), clearAllTime()]);
+    return { ok: true };
+  }
   if (msg && msg.type === 'getSnapshot') {
     await ensureReady();
     const snapshot = {

@@ -38,15 +38,31 @@ const HEARTBEAT_MS = 60 * 1000; // checkpoint cadence (alarms floor at 1 min)
 const HEARTBEAT_ALARM = 'time-heartbeat';
 const FOCUS_DEBOUNCE_MS = 250; // collapse the NONE→id focus double-fire
 const MIN_SEGMENT_MS = 2000; // discard sub-2s slivers
-// A span longer than one heartbeat cycle (+ idle slack) means the page was
-// suspended without an idle signal → unverifiable, credited as nothing.
-const MAX_VERIFIED_MS = HEARTBEAT_MS + IDLE_INTERVAL_MS;
+// A credited span longer than this is treated as an unobserved suspension
+// (system sleep, or a service-worker eviction with no idle signal) and dropped,
+// so resume can't bank phantom time. Sized at 3 heartbeat cycles + idle slack
+// (195s): on Chrome the service worker is evicted between heartbeats while a
+// tracked tab is passively read, and the wake-up alarm can be delivered late, so
+// a single REAL cycle legitimately stretches past the nominal 60s. 3× absorbs
+// that jitter; genuine sleeps are virtually always far longer (minutes–hours), so
+// they still discard. Tradeoff: an abrupt sleep (lid shut before the 15s idle
+// fires) of ~1–3 min is credited as active — a narrow window, and time tracking
+// is analytics-only (it never blocks). The earlier 1× value (75s) silently
+// dropped a whole minute whenever a Chrome heartbeat slipped past 75s.
+const MAX_VERIFIED_MS = 3 * HEARTBEAT_MS + IDLE_INTERVAL_MS;
 
 let _getSettings = () => ({ sites: [], trackTime: false });
+// Readiness gate injected from background.js. On a Chrome service-worker cold
+// wake, module globals (including the settings cache _getSettings reads) reset to
+// their declared defaults; awaiting this before any session DECISION rehydrates
+// the cache first, so the tracker never tears down a live session or arms the
+// heartbeat against the cold default settings. No-op on a Firefox event page.
+let _ensureReady = async () => {};
 
 // ── Public API ─────────────────────────────────────────────────────────
-export function initTimeTracker(getSettings) {
+export function initTimeTracker(getSettings, ensureReady) {
   _getSettings = getSettings;
+  if (ensureReady) _ensureReady = ensureReady;
   browser.idle.setDetectionInterval(IDLE_INTERVAL_SEC);
   _syncHeartbeat();
 }
@@ -71,6 +87,7 @@ export async function startup() {
 // it when the feature is off stops the once-a-minute wake of the event page.
 async function _syncHeartbeat() {
   try {
+    await _ensureReady(); // rehydrate settings before reading trackTime (cold wake)
     const on = _getSettings().trackTime !== false;
     const existing = await browser.alarms.get(HEARTBEAT_ALARM);
     if (on && !existing)
@@ -109,6 +126,7 @@ async function _activeTrackedDomain() {
 
 // ── Session state machine (call only inside _withSessionLock) ─────────────
 async function _recompute() {
+  await _ensureReady(); // never decide against cold default settings (Chrome SW)
   const want = await _activeTrackedDomain();
   if (want === UNKNOWN) return; // ambiguous → leave session as-is
   const { activeSession = null } =
@@ -145,6 +163,8 @@ async function _credit(session, nowMs) {
 }
 
 // Periodic checkpoint: credit the open session so far, then reopen at "now".
+// _stopAsOf only credits the persisted (real) session and needs no settings;
+// _recompute self-gates on _ensureReady before deciding the next session.
 async function _heartbeat() {
   await _stopAsOf(Date.now());
   await _recompute();

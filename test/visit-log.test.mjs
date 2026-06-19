@@ -2,10 +2,14 @@
 // deterministic across machines and timezones.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { installStorage } from './helpers/mock-storage.mjs';
 import {
   isWithinRetention,
   todayKey,
   countOnDay,
+  recordVisit,
+  todayCount,
+  clearTodayVisits,
 } from '../background/visit-log.js';
 
 test('today is within any window', () => {
@@ -60,4 +64,38 @@ test('countOnDay — counts only timestamps on the given day, ignores malformed'
   assert.equal(countOnDay(arr, key), 2);
   assert.equal(countOnDay(undefined, key), 0); // missing domain array
   assert.equal(countOnDay([], key), 0);
+});
+
+// Regression for the shared 'visitLog' key lock (H1). recordVisit reads-modifies-
+// writes the whole visitLog object; a PER-DOMAIN lock would let concurrent writes
+// for DIFFERENT domains read the same snapshot and clobber each other (only the
+// last set() survives). The shared key lock serializes them so all three land.
+// The storage mock uses structuredClone on get/set, so it actually reproduces
+// the interleave (this test fails under a per-domain lock).
+test('concurrent recordVisit across different domains does not lose writes (shared visitLog lock)', async () => {
+  const { local } = installStorage();
+  const ts = new Date(2026, 5, 13, 10, 0).toISOString();
+  await Promise.all([
+    recordVisit('a.com', ts),
+    recordVisit('b.com', ts),
+    recordVisit('c.com', ts),
+  ]);
+  const key = todayKey(new Date(2026, 5, 13, 10, 0));
+  const vl = local.get('visitLog');
+  assert.equal(countOnDay(vl['a.com'], key), 1);
+  assert.equal(countOnDay(vl['b.com'], key), 1);
+  assert.equal(countOnDay(vl['c.com'], key), 1);
+});
+
+test('clearTodayVisits drops today and keeps prior days', async () => {
+  const { local } = installStorage();
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  yesterday.setHours(12, 0, 0, 0); // mid-day to avoid a rollover edge
+  await recordVisit('a.com', today.toISOString());
+  await recordVisit('a.com', yesterday.toISOString());
+  await clearTodayVisits();
+  assert.equal(await todayCount('a.com'), 0); // today's entry gone
+  assert.equal((local.get('visitLog')['a.com'] || []).length, 1); // yesterday kept
 });

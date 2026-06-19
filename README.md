@@ -243,7 +243,8 @@ Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hi
 | State | `background/visit-log.js` | ISO-timestamp arrays per domain in `storage.local`; rolling 30-day retention; shared `todayKey`/`isWithinRetention` |
 | State | `background/time-log.js` | Active time as per-day **milliseconds** per domain in `storage.local`; rolling 30-day retention |
 | State | `background/tab-state.js` | Per-tab "current domain" in `storage.session` |
-| Logic | `background/domain-match.js` | URL → tracked domain resolution |
+| State | `background/storage-lock.js` | Per-storage-key write serialization (`withLock`) — prevents whole-object read-modify-write clobbering |
+| Logic | `background/domain-match.js` | URL → tracked domain resolution (most-specific match) |
 | Logic | `background/time-util.js` | Pure time helpers (midnight split); no browser deps (unit-tested) |
 | Engine | `background/time-tracker.js` | Idle-aware active-session state machine; sole writer of the time log |
 | Logic | `dashboard/analytics.js` | Pure aggregation over the visit + time logs (unit-tested) |
@@ -274,6 +275,7 @@ One codebase ships to both browsers. The only browser-specific surface is the **
 |---|---|---|
 | Block mechanism | blocking `webRequest.onBeforeRequest` → redirect | `tabs.update()` redirect inside the `webNavigation.onCommitted` counter |
 | When it fires | pre-commit (request cancelled) | post-commit (committed nav redirected — a brief flash) |
+| Back button | at-limit URL never committed → Back skips it | at-limit URL is in history; Back returns to it once (the blocker exempts `forward_back` so it doesn't re-block in a loop) |
 | Background | event page (`background.scripts`) | service worker (`background.service_worker`) |
 | Manifest | `manifest.json` | `manifest.chrome.json` (built into `web-ext-artifacts/chrome/`) |
 | Floor | `strict_min_version: 142` | `minimum_chrome_version: 148` (native `browser.*`) |
@@ -288,7 +290,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 2. Refresh, then click around within `example.com` → still `2 / 3`.
 3. Navigate to `wikipedia.org`, then back to `example.com` → `3 / 3`.
 4. Try `example.com` once more → redirects to blocked page. Top-left shows the **Website Cutoff** brand (icon + name); message reads *"You have already visited example.com 3 times today. Phew. Take a break."*; two bullets read *"Resets at midnight (Xh Ym)"* and *"Limit: 3 per day"*. There is **no** "go elsewhere" button (the page is a deliberate dead end); the only action is the **Update your limit settings** link, which opens Options.
-5. Press browser **Back** on the blocked page → does **not** loop back to blocked page.
+5. Press browser **Back** on the blocked page → does **not** loop back to the blocked page. (Firefox cancels the at-limit URL pre-commit, so Back skips it entirely. Chrome commits it before redirecting, so Back returns to the site once — the blocker exempts Back/Forward navigations from re-blocking to break the bounce loop; arriving at the site *afresh* blocks again.)
 6. Visit `m.example.com` → counted (subdomain matches); visit `example.org` → not counted.
 7. Add/edit/remove in options → changes apply on next navigation (no reload).
 8. Restart Firefox → visit log intact; open tabs do **not** re-count on first interaction.
