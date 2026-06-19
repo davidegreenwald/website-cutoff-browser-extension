@@ -1,5 +1,10 @@
-// blocked.js — read query params, render the message, and avoid the
-// back-button trap by replacing the history entry on load.
+// blocked.js — read query params and render the "limit reached" message.
+//
+// The back-button bounce loop is NOT solved here. It's prevented upstream: on
+// Firefox webRequest cancels the at-limit URL pre-commit (it never enters
+// history), and on Chrome the blocker + counter both exempt 'forward_back'
+// navigations (background/blocker.js, background/background.js) so a Back press
+// neither re-redirects nor re-counts. This page is a passive, JS-light dead end.
 
 const params = new URLSearchParams(location.search);
 const domain = params.get('domain') || 'this site';
@@ -37,13 +42,3 @@ setInterval(renderReset, 30_000);
 document
   .getElementById('edit-limit')
   .addEventListener('click', () => browser.runtime.openOptionsPage());
-
-// Back-button trap avoidance:
-// If the user clicks Back, the browser would try to revisit the blocked URL
-// (the one webRequest redirected away from). That triggers the redirect again,
-// creating a loop. Replacing the current history entry with the same URL
-// doesn't fix the loop on its own — what does fix it is that the underlying
-// blocked URL is no longer in history because webRequest cancelled it before
-// commit. This call is defensive: it normalizes the entry so query-string
-// reloads don't double-fire.
-history.replaceState(null, '', location.href);

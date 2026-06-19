@@ -10,7 +10,16 @@ export const SCHEMA_VERSION = 1;
 
 // Defaults: every new feature ON. They are local-only and non-blocking, so
 // opt-out (not opt-in) maximizes usefulness; each is individually flippable.
-const DEFAULT_SETTINGS = {
+//
+// SINGLE SOURCE OF TRUTH for the settings shape + defaults. Two mirrors exist by
+// necessity and MUST be kept in sync with this object:
+//   • dashboard/dashboard.js — imports DEFAULT_SETTINGS (its normalizeSettings
+//     reads only the trackTime/retainHistory subset it needs).
+//   • options/options.js — a classic <script> (no ES imports), so it re-declares
+//     its own DEFAULTS; cannot import this constant.
+// test/settings.test.mjs ("defaults when nothing is stored") pins this canonical
+// shape so any change here is deliberate.
+export const DEFAULT_SETTINGS = {
   schemaVersion: SCHEMA_VERSION,
   sites: [],
   trackTime: true,
@@ -46,9 +55,10 @@ export async function loadSettings() {
   };
 }
 
-export async function saveSettings(settings) {
-  await browser.storage.local.set({ settings });
-}
+// Settings are written ONLY by the options page (options.js writes
+// storage.local.settings directly); the background never persists settings (a
+// write here would loop through onSettingsChanged → loadSettings). There is thus
+// deliberately no saveSettings() export.
 
 // Subscribe to storage changes so the background script's cached settings
 // stay current after the options page writes.

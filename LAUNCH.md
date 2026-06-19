@@ -1,0 +1,144 @@
+# Launching Website Cutoff publicly (maintainer guide)
+
+How to take this extension from a private build to **public listings** on the Firefox Add-ons store (AMO) and the Chrome Web Store, then keep it updated automatically.
+
+**The model:** the *first* listing in each store is created by hand (both stores' APIs only automate *updates* to an existing listing). After that, every release is a single git tag — `.github/workflows/release.yml` builds, signs, and submits to **both** stores.
+
+So launch day is: do the manual first submission in each store once, wire up the secrets, and you're done. Versions ≥ 0.4.1 ship themselves.
+
+---
+
+## At a glance
+
+| Phase | Firefox (AMO) | Chrome (Web Store) |
+|---|---|---|
+| Account | Free Firefox account | $5 one-time developer fee |
+| First listing | Manual upload, "On this site" | Manual upload, "Add new item" |
+| Category | Privacy & Security | Productivity |
+| Privacy policy | Not required (`data_collection_permissions: ["none"]`) | Not required (no data leaves the browser) |
+| Source archive | Not required (plain JS, no build) | Not required |
+| Locks on first submit | Extension ID → your AMO account | Extension ID → your CWS item |
+| Secrets for automation | `AMO_SIGN_KEY`, `AMO_SIGN_SECRET` | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_EXTENSION_ID` |
+
+---
+
+## Step 0 — Prerequisites (do this first)
+
+1. **Push the repo to GitHub.** The release automation runs as a GitHub Action and reads repo secrets, so the code must live in a GitHub repo you own. There is no `origin` remote yet:
+
+   ```bash
+   cd ~/picard/code/personal-code/website-cutoff-browser-extension
+   git remote add origin git@github.com:<you>/website-cutoff-browser-extension.git
+   git push -u origin main
+   ```
+
+2. **Confirm the extension ID is final.** `manifest.json` → `browser_specific_settings.gecko.id` is `website-cutoff@davidgreenwald.com`. **It locks to your AMO account permanently on the first sign** — change it now if you ever will. (Chrome assigns its own ID on first upload; nothing to set.)
+
+3. **Sanity-check the package locally** (the same gate CI enforces):
+
+   ```bash
+   npm ci
+   npm run lint
+   npm test
+   npx --yes web-ext@latest lint   # expect: errors 0 / warnings 0 / notices 0
+   ```
+
+---
+
+## Step 1 — Firefox: create the first AMO listing
+
+1. **Account + API credentials.** Sign in at <https://addons.mozilla.org/>, then generate credentials at <https://addons.mozilla.org/developers/addon/api/key/> → you get a **JWT issuer** and **JWT secret**. Keep them private.
+
+2. **Build the package:**
+
+   ```bash
+   npx --yes web-ext@latest build   # → web-ext-artifacts/website_cutoff-0.4.0.zip
+   ```
+
+3. **Submit by hand** at the [Developer Hub](https://addons.mozilla.org/developers/):
+   - **Submit a New Add-on** → choose **"On this site"** (listed) → upload the `.zip`.
+   - Set name, summary, and description. The store summary is pre-written in `amo-metadata.json` if you want to reuse it.
+   - **Category:** Privacy & Security. **License:** MIT.
+   - No privacy policy and no source archive required (see the table above).
+   - Submit. This **locks the extension ID** to your account.
+
+4. **Add the GitHub secrets** (repo → **Settings → Secrets and variables → Actions → New repository secret**):
+   - `AMO_SIGN_KEY` = JWT issuer
+   - `AMO_SIGN_SECRET` = JWT secret
+
+Firefox is now ready for automated updates. AMO reviews asynchronously and distributes once approved.
+
+---
+
+## Step 2 — Chrome: create the first Web Store listing
+
+1. **Developer account.** Register at the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/) — a one-time **$5** fee.
+
+2. **Build and zip the Chrome bundle:**
+
+   ```bash
+   npm run package:chrome
+   (cd web-ext-artifacts/chrome && zip -r ../chrome.zip .)
+   ```
+
+3. **Submit by hand** in the dashboard:
+   - **Add new item** → upload `chrome.zip`.
+   - Fill in listing details, **category: Productivity**, and screenshots.
+   - No privacy policy required. Submit. This **locks the extension ID**.
+   - Copy the **item ID** from the dashboard URL — you need it as a secret below.
+
+4. **Get API credentials.** Follow the [chrome-webstore-upload-keys guide](https://github.com/fregante/chrome-webstore-upload-keys) to obtain a **client ID**, **client secret**, and **refresh token**.
+
+5. **Add the GitHub secrets** (same Actions secrets page):
+   - `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`
+   - `CWS_EXTENSION_ID` = the item ID from the dashboard URL
+
+> Until all four `CWS_*` secrets exist, the release workflow **skips** the Chrome step — so you can launch Firefox first and add Chrome later without breaking anything.
+
+---
+
+## Step 3 — Cutting releases after launch
+
+> ⚠️ **First-launch gotcha:** you uploaded **0.4.0** by hand in Steps 1–2, so do **not** also push a `v0.4.0` tag — both stores reject a duplicate version number and the workflow would fail. The automated tag flow starts at the **next** version (0.4.1+).
+
+Every release after the manual first listing is one tagged push:
+
+```bash
+# 1. Bump `version` to a NEW number in ALL THREE files (they must match):
+#      manifest.json   manifest.chrome.json   package.json
+# 2. Commit, then tag and push:
+git commit -am "release: v0.4.1"
+git tag v0.4.1
+git push origin main --tags
+```
+
+The tag triggers `.github/workflows/release.yml`:
+
+```
+assert version lockstep + tag match
+  → lint (eslint / stylelint / prettier) → web-ext lint → unit tests
+  → web-ext build → web-ext sign --channel=listed   (Firefox / AMO)
+  → npm run package:chrome → chrome-webstore-upload --auto-publish   (Chrome)
+  → GitHub Release with both store packages attached
+```
+
+The workflow **asserts** that `manifest.json`, `manifest.chrome.json`, and `package.json` all carry the same version **and** that it matches the tag (`v<version>`) before building — a forgotten bump fails fast instead of shipping a mismatched release. Both stores then review asynchronously and distribute once approved.
+
+---
+
+## Secrets reference
+
+| Secret | Store | Source |
+|---|---|---|
+| `AMO_SIGN_KEY` | Firefox | AMO API key page → JWT issuer |
+| `AMO_SIGN_SECRET` | Firefox | AMO API key page → JWT secret |
+| `CWS_CLIENT_ID` | Chrome | chrome-webstore-upload-keys |
+| `CWS_CLIENT_SECRET` | Chrome | chrome-webstore-upload-keys |
+| `CWS_REFRESH_TOKEN` | Chrome | chrome-webstore-upload-keys |
+| `CWS_EXTENSION_ID` | Chrome | Web Store dashboard item URL |
+
+---
+
+## Private / unlisted build instead?
+
+For a personal signed `.xpi` that isn't on the public store, skip all of the above and use the manual `web-ext sign --channel=unlisted` flow in [README → Install → A](README.md#a-permanent-install-via-self-signing-unlisted).

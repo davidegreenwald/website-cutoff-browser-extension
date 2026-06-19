@@ -15,7 +15,9 @@ const retainHistoryEl = document.getElementById('toggle-retain-history');
 const showDashboardEl = document.getElementById('toggle-show-dashboard');
 const openDashboardBtn = document.getElementById('open-dashboard');
 
-// Keep in sync with background/settings.js DEFAULT_SETTINGS.
+// MIRROR of background/settings.js DEFAULT_SETTINGS — kept manually because this
+// file is a classic <script> (no ES imports), so it cannot import the canonical
+// constant. settings.js is the single source of truth; keep these in lockstep.
 const SCHEMA_VERSION = 1;
 const DEFAULTS = {
   schemaVersion: SCHEMA_VERSION,
@@ -130,6 +132,10 @@ function render() {
     limitInput.min = '1';
     limitInput.max = '999';
     limitInput.value = String(site.limit);
+    // Per-row accessible name: a plain <th>Daily limit</th> is not programmatically
+    // associated with this generated <td><input>, so without aria-label every
+    // row's spin button is announced identically. Tie it to the domain.
+    limitInput.setAttribute('aria-label', `Daily limit for ${site.domain}`);
     limitInput.addEventListener('input', () =>
       onLimitInput(site.domain, limitInput),
     );
@@ -150,6 +156,8 @@ function render() {
     rm.type = 'button';
     rm.className = 'button button--remove';
     rm.textContent = 'Remove';
+    // Disambiguate the otherwise-identical "Remove" buttons for SR users.
+    rm.setAttribute('aria-label', `Remove ${site.domain}`);
     rm.addEventListener('click', () => onRemove(site.domain));
     tdActions.appendChild(rm);
     tr.appendChild(tdActions);

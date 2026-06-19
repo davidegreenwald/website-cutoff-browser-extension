@@ -23,14 +23,33 @@
           Visit counts and active time spent on your tracked sites. Data is
           private and local-only.
         </p>
+        <!-- aria-pressed is seeded here (default range = 7) so the toggle
+             semantics + active-fill exist before/independent of JS — render()
+             returns early when there are no sites, so it can't be the sole
+             source. renderRange() keeps these in sync after load. -->
         <div class="segmented" role="group" aria-label="Date range">
-          <button type="button" class="segmented__btn" data-range="1">
+          <button
+            type="button"
+            class="segmented__btn"
+            data-range="1"
+            aria-pressed="false"
+          >
             Today
           </button>
-          <button type="button" class="segmented__btn" data-range="7">
+          <button
+            type="button"
+            class="segmented__btn"
+            data-range="7"
+            aria-pressed="true"
+          >
             7 days
           </button>
-          <button type="button" class="segmented__btn" data-range="30">
+          <button
+            type="button"
+            class="segmented__btn"
+            data-range="30"
+            aria-pressed="false"
+          >
             30 days
           </button>
         </div>
@@ -94,10 +113,20 @@
               <select id="trend-domain" class="control"></select>
             </label>
             <div class="segmented" role="group" aria-label="Trend metric">
-              <button type="button" class="segmented__btn" data-metric="visits">
+              <button
+                type="button"
+                class="segmented__btn"
+                data-metric="visits"
+                aria-pressed="true"
+              >
                 Visits
               </button>
-              <button type="button" class="segmented__btn" data-metric="time">
+              <button
+                type="button"
+                class="segmented__btn"
+                data-metric="time"
+                aria-pressed="false"
+              >
                 Active time
               </button>
             </div>

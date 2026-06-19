@@ -12,8 +12,9 @@
 //  - LIVE STATE: _activeTrackedDomain re-queries idle + focus + active tab every
 //    call; the pure decision lives in time-util.decideActiveDomain (unit-tested).
 //  - GAP-AWARE CREDIT: time-util.creditableInterval discards any span longer than
-//    one heartbeat cycle (system sleep / suspension) so resume can't bank phantom
-//    time; sub-2s slivers are dropped too.
+//    the gap budget (MAX_VERIFIED_MS = 3 heartbeat cycles + idle slack = 195s;
+//    system sleep / suspension) so resume can't bank phantom time; sub-2s slivers
+//    are dropped too.
 //  - IDLE TRIM: idle/locked credits only up to (now − detection interval).
 //  - TOGGLE-AWARE HEARTBEAT: the 1-minute checkpoint alarm exists only while
 //    trackTime is on (created/cleared idempotently), so a disabled feature never

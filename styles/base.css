@@ -29,7 +29,13 @@
     --on-accent: #fff; /* text/icon on an accent fill */
     --danger: #a85a4a;
     --card: #fff;
-    --border: #e5e1d8;
+    --border: #e5e1d8; /* decorative dividers/cards (1.4.11 exempts these) */
+
+    /* Interactive-control boundary — must meet WCAG 1.4.11 (≥3:1) against BOTH
+       --bg and --card, since .control has no fill difference. #857e72 = 3.66:1
+       vs --bg, 4.02:1 vs --card. (--border alone is only ~1.2:1 — fine for
+       decorative separators, not for an input's only visible boundary.) */
+    --control-border: #857e72;
     --hover: #f0ede5;
 
     /* Tints — replace ad-hoc rgba() literals scattered across the old sheets */
@@ -87,6 +93,7 @@
       --danger: #c87a6a;
       --card: #232220;
       --border: #353330;
+      --control-border: #7a7569; /* 1.4.11: 3.79:1 vs --bg, 3.46:1 vs --card */
       --hover: #2c2b29;
       --accent-tint: rgb(138 176 154 / 14%);
       --danger-tint: rgb(200 122 106 / 14%);
@@ -260,7 +267,10 @@
   .control {
     font: inherit;
     background: var(--bg);
-    border: 1px solid var(--border);
+
+    /* --control-border (not --border): an input's only visible boundary must
+       meet WCAG 1.4.11 (≥3:1); the lighter --border is for decorative dividers. */
+    border: 1px solid var(--control-border);
     color: var(--fg);
     padding: 6px var(--space-2);
     border-radius: var(--radius);
