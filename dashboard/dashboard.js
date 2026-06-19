@@ -16,11 +16,15 @@ import {
   renderLineChart,
   renderHourHeatmap,
 } from './charts.js';
+import { DEFAULT_SETTINGS } from '../background/settings.js';
+import { fmtMs } from './format.js';
 
 const ALL = '__all__';
 
 // ── State ────────────────────────────────────────────────────────────
-let settings = { sites: [], trackTime: true, retainHistory: true };
+// Seed from the canonical defaults (background/settings.js) rather than a local
+// literal; normalizeSettings() below reads only the subset the dashboard needs.
+let settings = { ...DEFAULT_SETTINGS };
 let visitLog = {};
 let timeLog = {};
 let range = 7;
@@ -48,18 +52,8 @@ const metricBtns = [
 ];
 
 // ── Formatting helpers ───────────────────────────────────────────────
-// The SINGLE ms→display rounding site. analytics.js carries milliseconds end to
-// end; we floor to whole seconds here, once, so the card / bar / trend totals
-// all reconcile to the same underlying ms. (popup.js has its own seconds-based
-// fmtDuration — it consumes the background snapshot, which is already in seconds.)
-function fmtMs(ms) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m`;
-  return `${s}s`;
-}
+// fmtMs (the single ms→display rounding site) is imported from ./format.js so it
+// can be unit-tested without a DOM.
 
 function fmtDate(dayKey) {
   const [y, m, d] = dayKey.split('-').map(Number);
@@ -89,6 +83,10 @@ function setChart(container, result, isEmpty, emptyMsg) {
 }
 
 // ── Persistence ──────────────────────────────────────────────────────
+// Deliberate read-only SUBSET of background/settings.js's coercion: the
+// dashboard only consumes sites + trackTime + retainHistory (it never writes
+// settings), so it doesn't carry showDashboard/schemaVersion. The `!== false`
+// flag coercion mirrors settings.js — keep them in sync.
 function normalizeSettings(stored) {
   const s = stored && typeof stored === 'object' ? stored : {};
   return {
@@ -273,9 +271,13 @@ function render() {
   const hasSites = settings.sites.length > 0;
   emptyEl.hidden = hasSites;
   contentEl.hidden = !hasSites;
+  // The date-range buttons live in the always-visible header, so keep their
+  // toggle state (aria-pressed + disabled) in sync even when there are no sites
+  // and the rest of render() bails. (The static aria-pressed in dashboard.html
+  // seeds the pre-render state; this keeps it correct after range clicks.)
+  renderRange();
   if (!hasSites) return;
 
-  renderRange();
   populateTrendDomains();
   renderTrendControls();
 
@@ -345,6 +347,6 @@ browser.storage.onChanged.addListener((changes, area) => {
   }, 100);
 });
 
-// Default to the 7-day view; fall back to Today when history is off.
-range = 7;
+// `range` defaults to 7 (the 7-day view) at declaration; renderRange() falls back
+// to Today when history is off.
 load();

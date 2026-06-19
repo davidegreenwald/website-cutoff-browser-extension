@@ -134,46 +134,7 @@ npm run package:chrome           # Chrome:  web-ext-artifacts/chrome/
 
 ## Publishing (maintainer)
 
-This repo publishes to both stores' **listed** (public) channels. The first listing in each store is created by hand; every release after that is automated by `.github/workflows/release.yml` (one tag publishes to both).
-
-### Firefox — addons.mozilla.org (AMO)
-
-#### One-time setup
-
-1. **AMO account + API credentials.** Sign in at <https://addons.mozilla.org/>, then generate credentials at <https://addons.mozilla.org/developers/addon/api/key/> → a `JWT issuer` and `JWT secret`. Keep them private.
-2. **First submission, by hand.** AMO can only *automate updates* to an existing listing — the initial listing must be created manually:
-   - `npx --yes web-ext@latest build` to produce `web-ext-artifacts/<name>-<version>.zip`.
-   - At the [Developer Hub](https://addons.mozilla.org/developers/), **Submit a New Add-on** → choose **"On this site"** (listed) → upload the `.zip`.
-   - Set name, summary, description, **category** (Privacy & Security), and **license** (MIT). No privacy policy is required — the manifest declares `data_collection_permissions: { required: ["none"] }` and no data leaves the browser. No source-code archive is required either (plain JS, no build step).
-   - This locks the extension ID to your AMO account permanently.
-3. **GitHub secrets.** In the repo: **Settings → Secrets and variables → Actions → New repository secret**:
-   - `AMO_SIGN_KEY` = JWT issuer
-   - `AMO_SIGN_SECRET` = JWT secret
-
-### Chrome — Chrome Web Store
-
-#### One-time setup
-
-1. **Developer account.** Register at the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/) — a one-time **$5** fee.
-2. **First submission, by hand.** Like AMO, the store API only *updates* an existing listing:
-   - `npm run package:chrome`, then zip it: `(cd web-ext-artifacts/chrome && zip -r ../chrome.zip .)`.
-   - In the dashboard, **Add new item** → upload `chrome.zip` → set listing details, **category** (Productivity), and screenshots. No privacy policy is required (no data leaves the browser). This locks the extension ID.
-3. **API credentials.** Follow the [chrome-webstore-upload-keys guide](https://github.com/fregante/chrome-webstore-upload-keys) to obtain a `client ID`, `client secret`, and `refresh token`.
-4. **GitHub secrets** (Settings → Secrets and variables → Actions):
-   - `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`
-   - `CWS_EXTENSION_ID` = the item ID from the dashboard URL
-
-### Cutting a release
-
-```bash
-# 1. Bump `version` in manifest.json, manifest.chrome.json, AND package.json
-#    (all three must match; both stores reject duplicate version numbers).
-# 2. Commit, then tag and push the tag:
-git tag v0.4.0
-git push origin v0.4.0
-```
-
-The tag push triggers `release.yml`: lint + unit tests → `web-ext build` → `web-ext sign --channel=listed` (Firefox/AMO, via [`kewisch/action-web-ext`](https://github.com/kewisch/action-web-ext) + `amo-metadata.json`) → `npm run package:chrome` + `chrome-webstore-upload-cli upload --auto-publish` (Chrome, **skipped until the `CWS_*` secrets exist**) → a GitHub Release with both store packages attached. Both stores review asynchronously and distribute the update once approved.
+The full public-launch and per-release runbook for both stores lives in **[LAUNCH.md](LAUNCH.md)** — first-listing setup (AMO + Chrome Web Store), the GitHub secrets the release workflow needs, and how to cut a tagged release that ships to both stores at once.
 
 > For a private/unlisted build instead of a store release, use the manual `web-ext sign --channel=unlisted` flow in [Install → A](#a-permanent-install-via-self-signing-unlisted).
 
@@ -204,7 +165,8 @@ A "visit" is recorded when a tab transitions from **not being on a tracked domai
 | On `reddit.com`, click a link to `/r/programming` | ❌ |
 | Refresh `reddit.com` | ❌ |
 | On `reddit.com`, click a link to `wikipedia.org` | ❌ (you left) |
-| ...then navigate back to `reddit.com` in the same tab | ✅ +1 |
+| ...then re-navigate to `reddit.com` (type/click) in the same tab | ✅ +1 |
+| Press the browser **Back/Forward** button to `reddit.com` | ❌ (history traversal, not a fresh arrival) |
 | Close the tab, open a new one, go to `reddit.com` | ✅ +1 |
 
 Counts reset at **local midnight**. The blocked page tells you exactly how long until reset.
@@ -245,9 +207,11 @@ Charts are hand-rolled inline SVG (no dependencies, CSP-safe) with a visually-hi
 | State | `background/tab-state.js` | Per-tab "current domain" in `storage.session` |
 | State | `background/storage-lock.js` | Per-storage-key write serialization (`withLock`) — prevents whole-object read-modify-write clobbering |
 | Logic | `background/domain-match.js` | URL → tracked domain resolution (most-specific match) |
+| Logic | `background/count-util.js` | Pure visit-transition decision (`decideVisitAction`); records a visit only on a fresh transition onto a tracked domain — never on Back/Forward (unit-tested) |
 | Logic | `background/time-util.js` | Pure time helpers (midnight split); no browser deps (unit-tested) |
 | Engine | `background/time-tracker.js` | Idle-aware active-session state machine; sole writer of the time log |
 | Logic | `dashboard/analytics.js` | Pure aggregation over the visit + time logs (unit-tested) |
+| Logic | `dashboard/format.js` | Pure display formatters (`fmtMs`/`fmtHMS` — the single ms→seconds rounding site; unit-tested) |
 | Logic | `background/blocker.js` | Cross-browser blocker seam: Firefox `webRequest.onBeforeRequest`, Chrome `tabs.update()`; shared block decision |
 | Listeners | `background/background.js` | `webNavigation.onCommitted` (count) + the blocker seam; service-worker cold-start guard; wires the time tracker and retention prune |
 | UI | `options/` | Configure sites, limits, and feature toggles |
@@ -275,7 +239,7 @@ One codebase ships to both browsers. The only browser-specific surface is the **
 |---|---|---|
 | Block mechanism | blocking `webRequest.onBeforeRequest` → redirect | `tabs.update()` redirect inside the `webNavigation.onCommitted` counter |
 | When it fires | pre-commit (request cancelled) | post-commit (committed nav redirected — a brief flash) |
-| Back button | at-limit URL never committed → Back skips it | at-limit URL is in history; Back returns to it once (the blocker exempts `forward_back` so it doesn't re-block in a loop) |
+| Back button | at-limit URL never committed → Back skips it | at-limit URL is in history; Back returns to it once (the blocker exempts `forward_back` so it doesn't re-block in a loop). The **counter** exempts `forward_back` on both browsers, so Back never records a phantom visit |
 | Background | event page (`background.scripts`) | service worker (`background.service_worker`) |
 | Manifest | `manifest.json` | `manifest.chrome.json` (built into `web-ext-artifacts/chrome/`) |
 | Floor | `strict_min_version: 142` | `minimum_chrome_version: 148` (native `browser.*`) |
@@ -290,7 +254,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 2. Refresh, then click around within `example.com` → still `2 / 3`.
 3. Navigate to `wikipedia.org`, then back to `example.com` → `3 / 3`.
 4. Try `example.com` once more → redirects to blocked page. Top-left shows the **Website Cutoff** brand (icon + name); message reads *"You have already visited example.com 3 times today. Phew. Take a break."*; two bullets read *"Resets at midnight (Xh Ym)"* and *"Limit: 3 per day"*. There is **no** "go elsewhere" button (the page is a deliberate dead end); the only action is the **Update your limit settings** link, which opens Options.
-5. Press browser **Back** on the blocked page → does **not** loop back to the blocked page. (Firefox cancels the at-limit URL pre-commit, so Back skips it entirely. Chrome commits it before redirecting, so Back returns to the site once — the blocker exempts Back/Forward navigations from re-blocking to break the bounce loop; arriving at the site *afresh* blocks again.)
+5. Press browser **Back** on the blocked page → does **not** loop back to the blocked page, **and the count does not change** (stays `3 / 3`, not `4 / 3`). (Firefox cancels the at-limit URL pre-commit, so Back skips it entirely. Chrome commits it before redirecting, so Back returns to the site once — the blocker exempts Back/Forward navigations from re-blocking to break the bounce loop, and the counter exempts them from recording so the traversal isn't logged as a phantom visit; arriving at the site *afresh* counts and blocks again.)
 6. Visit `m.example.com` → counted (subdomain matches); visit `example.org` → not counted.
 7. Add/edit/remove in options → changes apply on next navigation (no reload).
 8. Restart Firefox → visit log intact; open tabs do **not** re-count on first interaction.
@@ -302,7 +266,7 @@ In `web-ext run`, with `example.com` added at limit 3:
 14. Toggle **Keep history** off → the dashboard limits to **Today** (7/30-day disabled) and older data is pruned.
 15. Add/edit/remove a site after toggling features → the feature toggles **persist** (not reset).
 16. **Clear all history** in the dashboard → charts empty; visit-count limiting still works.
-17. Run `node --test test/*.test.mjs` → pure helpers (retention window, midnight split, analytics) pass.
+17. Run `node --test test/*.test.mjs` → all 11 test files pass: pure helpers (analytics, visit/time logs & retention window, midnight split, domain matching, the visit-transition + `forward_back` non-count decision, the cross-browser blocker decision, settings migration, display/chart math), the CSS↔JS class contract, and the time-tracker integration suite (credit accounting, idle-trim, heartbeat, gap discard).
 
 ## Private browsing
 

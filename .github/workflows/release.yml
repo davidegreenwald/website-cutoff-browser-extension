@@ -114,6 +114,15 @@ jobs:
 
       # Skipped until the CWS secrets exist, so the Firefox release can ship
       # before the Chrome listing is set up. --auto-publish submits to review.
+      #
+      # PINNED to chrome-webstore-upload-cli@3 deliberately. `--auto-publish` and
+      # the --client-id/--client-secret/--refresh-token CLI flags are deprecated
+      # in v3 (still functional) and REMOVED in v4. Do NOT bump to @4 without
+      # rewriting this step: v4 is a bare `chrome-webstore-upload` invocation
+      # (no `upload` subcommand, no `--auto-publish`), takes secrets via ENV vars
+      # only (CLIENT_ID/CLIENT_SECRET/REFRESH_TOKEN), and adds a required
+      # --publisher-id / PUBLISHER_ID. (Verified against fregante/chrome-webstore-
+      # upload-cli v3.5.0 README + v4.0.0 release notes.)
       - name: Publish to Chrome Web Store
         env:
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}

@@ -48,10 +48,19 @@ function buildTable(caption, headers, rows) {
 
 // Format an hour 0–23 as a 12-hour clock label.
 // 0 → "12 a.m.", 11 → "11 a.m.", 12 → "12 p.m.", 23 → "11 p.m."
-function fmtHour12(h) {
+// Exported for unit testing (kept in sync with the heatmap axis + SR table).
+export function fmtHour12(h) {
   const period = h < 12 ? 'a.m.' : 'p.m.';
   const hr = h % 12 === 0 ? 12 : h % 12;
   return `${hr} ${period}`;
+}
+
+// Y-axis tick values for the line chart: 0 / half / peak, deduped (a tiny range
+// like peak=1 collapses 0,0.5,1 → 0,1). Pure + exported so the scale math is
+// unit-tested independent of the SVG it feeds. `maxVal` is the chart's ceiling
+// (callers pass Math.max(1, …) so it's always ≥ 1).
+export function yAxisTicks(maxVal) {
+  return [...new Set([0, 0.5, 1].map((f) => Math.round(maxVal * f)))];
 }
 
 // Horizontal bar chart. data: [{ label, value, text? }]; `text` is the display
@@ -166,7 +175,7 @@ export function renderLineChart(data, opts = {}) {
 
   // Y-axis: value labels (right-aligned in the left gutter) + light gridlines
   // at 0 / half / peak. Dedupe collapses tiny ranges (e.g. peak of 1 → 0, 1).
-  const yTicks = [...new Set([0, 0.5, 1].map((f) => Math.round(maxVal * f)))];
+  const yTicks = yAxisTicks(maxVal);
   for (const tv of yTicks) {
     if (tv > 0) {
       svg.appendChild(
@@ -292,6 +301,9 @@ export function renderHourHeatmap(hours, opts = {}) {
         x: PAD.l + h * cellW + 1,
         y: H - 4,
         class: 'chart__axis-label',
+        // Decorative — the role="img" summary + SR table carry the data, so the
+        // axis text must be aria-hidden like every other chart's axis/grid text.
+        'aria-hidden': 'true',
       });
       lbl.textContent = fmtHour12(h);
       svg.appendChild(lbl);

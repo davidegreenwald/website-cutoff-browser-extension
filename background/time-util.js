@@ -33,10 +33,11 @@ export function decideActiveDomain(st) {
 
 // Pure: decide what slice of [startMs, nowMs) may be credited as active time.
 // Returns { start, end } or null. A span longer than maxVerifiedMs means the
-// event page was suspended (system sleep / deep idle) for longer than one
-// heartbeat cycle — during which there was NO idle signal — so the whole span is
-// unverifiable and credited as nothing (prevents phantom time on resume). Spans
-// shorter than minSegmentMs are discarded as slivers.
+// event page was suspended (system sleep / deep idle) for longer than the gap
+// budget (caller sizes it at three heartbeat cycles + idle slack) — during which
+// there was NO idle signal — so the whole span is unverifiable and credited as
+// nothing (prevents phantom time on resume). Spans shorter than minSegmentMs are
+// discarded as slivers.
 export function creditableInterval(
   startMs,
   nowMs,

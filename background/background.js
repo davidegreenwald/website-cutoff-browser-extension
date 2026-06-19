@@ -3,6 +3,7 @@
 
 import { loadSettings, onSettingsChanged } from './settings.js';
 import { resolveTrackedDomain, isExtensionUrl } from './domain-match.js';
+import { decideVisitAction } from './count-util.js';
 import {
   countOnDay,
   recordVisit,
@@ -21,6 +22,7 @@ import {
 import * as timeTracker from './time-tracker.js';
 import { pruneOldDays as pruneTimeLog, clearAllTime } from './time-log.js';
 import * as blocker from './blocker.js';
+import { withLock } from './storage-lock.js';
 
 // In-memory settings cache. The two hot listeners read this every navigation;
 // reading from storage.local on every request would be wasteful and async-heavy.
@@ -113,18 +115,41 @@ browser.webNavigation.onCommitted.addListener(
     // Firefox/webRequest path this is a no-op (returns false).
     if (await blocker.interceptNavigation(details)) return;
 
-    const newDomain = resolveTrackedDomain(details.url, _settings.sites);
-    const currentDomain = await getTabDomain(details.tabId);
+    // Back/Forward is history traversal, not a fresh "re-arrival", so it must
+    // never COUNT — on either browser. This also closes a Chrome-only phantom:
+    // there, an at-limit arrival is redirected post-commit (blocker.js), so the
+    // at-limit URL lands in tab history; pressing Back returns to it with the
+    // 'forward_back' qualifier, which the blocker exempts from re-blocking — and
+    // without this guard the counter would record that traversal as a new visit
+    // (count → limit+1) and mark the tab on-domain (softening the block). The
+    // pure decision (decideVisitAction) still points tab-state at the real
+    // destination, so leave-via-Back clears and a genuinely fresh re-arrival
+    // (new tab / after leaving) still counts and blocks. Firefox never hits the
+    // phantom (it cancels pre-commit, so the at-limit URL never enters history),
+    // but exempting it there too keeps the counting model identical.
+    const isBackForward =
+      details.transitionQualifiers?.includes('forward_back') ?? false;
 
-    if (newDomain && newDomain !== currentDomain) {
-      // New visit transition.
-      await recordVisit(newDomain, new Date().toISOString());
-      await setTabDomain(details.tabId, newDomain);
-    } else if (!newDomain && currentDomain) {
-      // Tab left the tracked domain.
-      await clearTabDomain(details.tabId);
-    }
-    // newDomain === currentDomain (refresh / intra-site) → no-op.
+    // Serialize the read→decide→write per TAB. getTabDomain is an unlocked read
+    // and recordVisit/setTabDomain take separate per-KEY locks, so without this
+    // the sequence is check-then-act: two near-simultaneous top-frame commits on
+    // the same tab onto the same domain (e.g. a client-side same-domain redirect)
+    // could both read the old currentDomain, both pass newDomain!==currentDomain,
+    // and double-count a single re-arrival. A per-tab lock makes the decision
+    // atomic; the entry is dropped when the chain drains (storage-lock.js), so it
+    // doesn't accumulate per tab.
+    await withLock(`commit:${details.tabId}`, async () => {
+      const newDomain = resolveTrackedDomain(details.url, _settings.sites);
+      const currentDomain = await getTabDomain(details.tabId);
+      const action = decideVisitAction({
+        newDomain,
+        currentDomain,
+        isBackForward,
+      });
+      if (action.record) await recordVisit(newDomain, new Date().toISOString());
+      if (action.setTab) await setTabDomain(details.tabId, action.setTab);
+      else if (action.clearTab) await clearTabDomain(details.tabId);
+    });
   },
   { url: [{ schemes: ['http', 'https'] }] },
 );

@@ -27,7 +27,10 @@ npm run lint           # all three: eslint + stylelint + prettier --check
 # Extension-safety lint — must be clean before a PR (errors 0 / warnings 0 / notices 0):
 npx --yes web-ext@latest lint --warnings-as-errors
 
-# Pure-helper unit tests (retention window, midnight split, analytics):
+# Unit + integration tests (analytics, logs & retention, midnight split, domain
+# matching, visit-transition/forward_back decision, blocker decision, settings
+# migration, display/chart math, CSS<->JS class contract, and the time-tracker
+# integration suite):
 npm test
 ```
 

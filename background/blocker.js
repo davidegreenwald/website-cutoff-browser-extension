@@ -112,8 +112,10 @@ export function initBlocker({ getSettings, ensureReady } = {}) {
 // Back/Forward through: a 'forward_back' navigation is history traversal, not a
 // fresh arrival, so blocking it would just bounce the user between the at-limit
 // page and the blocked page in a loop. Exempting it breaks the loop with no new
-// permission and no change to the counting model. Firefox is unaffected (it
-// blocks pre-commit, so its history never holds the at-limit URL).
+// permission. The COUNTER (background.js onCommitted) applies the SAME
+// 'forward_back' exemption so the traversal isn't recorded as a phantom visit —
+// keeping the counting model identical on both browsers. Firefox is unaffected
+// here (it blocks pre-commit, so its history never holds the at-limit URL).
 export async function interceptNavigation(details) {
   if (_mode !== 'tabsUpdate') return false;
   if (details.tabId < 0) return false;
