@@ -34,17 +34,17 @@ const sites = [
   { domain: 'news.ycombinator.com', limit: 5 },
 ];
 
-test('summaryByDomain — today only', () => {
+test('summaryByDomain — today only (milliseconds)', () => {
   assert.deepEqual(summaryByDomain(visitLog, timeLog, sites, 1, now), [
-    { domain: 'reddit.com', visits: 2, seconds: 1847 },
-    { domain: 'news.ycombinator.com', visits: 1, seconds: 120 },
+    { domain: 'reddit.com', visits: 2, ms: 1847000 },
+    { domain: 'news.ycombinator.com', visits: 1, ms: 120000 },
   ]);
 });
 
 test('summaryByDomain — 30 days includes prior days', () => {
   const s = summaryByDomain(visitLog, timeLog, sites, 30, now);
   assert.equal(s[0].visits, 3);
-  assert.equal(s[0].seconds, 2447); // (1847000 + 600000) / 1000
+  assert.equal(s[0].ms, 2447000); // 1847000 + 600000
 });
 
 test('dailySeriesForDomain — zero-filled, length === range, today last', () => {
@@ -52,23 +52,23 @@ test('dailySeriesForDomain — zero-filled, length === range, today last', () =>
   assert.equal(series.length, 7);
   assert.equal(series[6].date, '2026-06-13');
   assert.deepEqual(
-    { v: series[6].visits, s: series[6].seconds },
-    { v: 2, s: 1847 },
+    { v: series[6].visits, ms: series[6].ms },
+    { v: 2, ms: 1847000 },
   );
   assert.equal(series[5].visits, 1); // yesterday
   assert.equal(series[0].visits, 0); // zero-filled
-  assert.equal(series[0].seconds, 0);
+  assert.equal(series[0].ms, 0);
 });
 
 test('dailySeriesOverall — sums across domains per day', () => {
   const series = dailySeriesOverall(visitLog, timeLog, sites, 1, now);
-  assert.deepEqual(series, [{ date: '2026-06-13', visits: 3, seconds: 1967 }]);
+  assert.deepEqual(series, [{ date: '2026-06-13', visits: 3, ms: 1967000 }]);
 });
 
 test('totals + averages', () => {
   const t = totals(visitLog, timeLog, sites, 1, now);
   assert.equal(t.totalVisits, 3);
-  assert.equal(t.totalSeconds, 1967);
+  assert.equal(t.totalMs, 1967000);
   assert.equal(t.avgVisitsPerDay, 3);
   assert.equal(t.activeDays, 1);
 });
@@ -83,7 +83,7 @@ test('totalsFromSeries / busiestDayFromSeries — derive from a precomputed seri
   const series = dailySeriesOverall(visitLog, timeLog, sites, 30, now);
   const t = totalsFromSeries(series, 30);
   assert.equal(t.totalVisits, 4); // today 3 + yesterday 1
-  assert.equal(t.totalSeconds, 2567); // 1967 (today) + 600 (yesterday reddit)
+  assert.equal(t.totalMs, 2567000); // 1967000 (today) + 600000 (yesterday reddit)
   assert.equal(t.activeDays, 2);
   // The public totals() delegates to the same helper → identical result.
   assert.deepEqual(t, totals(visitLog, timeLog, sites, 30, now));
@@ -114,8 +114,8 @@ test('hourOfDayVisits — range filter excludes out-of-window visits', () => {
 
 test('empty logs produce zeroed results', () => {
   assert.deepEqual(summaryByDomain({}, {}, sites, 30, now), [
-    { domain: 'reddit.com', visits: 0, seconds: 0 },
-    { domain: 'news.ycombinator.com', visits: 0, seconds: 0 },
+    { domain: 'reddit.com', visits: 0, ms: 0 },
+    { domain: 'news.ycombinator.com', visits: 0, ms: 0 },
   ]);
 });
 
@@ -124,7 +124,7 @@ test('a domain absent from the logs zero-fills (mixed with a populated one)', ()
   assert.deepEqual(s[1], {
     domain: 'news.ycombinator.com',
     visits: 1,
-    seconds: 120,
+    ms: 120000,
   });
   const series = dailySeriesForDomain(
     visitLog,
@@ -134,7 +134,7 @@ test('a domain absent from the logs zero-fills (mixed with a populated one)', ()
     now,
   );
   assert.equal(series.length, 7);
-  assert.ok(series.every((d) => d.visits === 0 && d.seconds === 0));
+  assert.ok(series.every((d) => d.visits === 0 && d.ms === 0));
 });
 
 test('malformed timestamps are ignored, not counted/thrown', () => {
@@ -162,6 +162,6 @@ test('totals — range=0 guard avoids divide-by-zero', () => {
   const t = totals(visitLog, timeLog, sites, 0, now);
   assert.equal(t.totalVisits, 0);
   assert.equal(t.avgVisitsPerDay, 0);
-  assert.equal(t.avgSecondsPerDay, 0);
+  assert.equal(t.avgMsPerDay, 0);
   assert.equal(t.activeDays, 0);
 });

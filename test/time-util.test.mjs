@@ -92,7 +92,9 @@ test('decideActiveDomain: no active tab → null; empty/about:blank → UNKNOWN 
 });
 
 // ── creditableInterval ──────────────────────────────────────────────────
-const CR = { maxVerifiedMs: 75000, minSegmentMs: 2000 };
+// Mirrors time-tracker's MAX_VERIFIED_MS = 3*HEARTBEAT_MS + IDLE_INTERVAL_MS
+// (195s) and MIN_SEGMENT_MS (2s). Keep in sync with time-tracker.js.
+const CR = { maxVerifiedMs: 195000, minSegmentMs: 2000 };
 
 test('creditableInterval: a normal span is credited in full', () => {
   assert.deepEqual(creditableInterval(1000, 61000, CR), {
@@ -103,7 +105,20 @@ test('creditableInterval: a normal span is credited in full', () => {
 test('creditableInterval: a sub-minimum sliver is discarded', () => {
   assert.equal(creditableInterval(1000, 2500, CR), null);
 });
-test('creditableInterval: a span beyond one heartbeat cycle (sleep) is discarded', () => {
+// Chrome heartbeat-slip regression (M5): a late wake-up that stretches one real
+// cycle to ~2 min is genuine active time and must be credited, not dropped as a
+// sleep gap (it WAS dropped under the old 75s threshold).
+test('creditableInterval: a delayed-heartbeat span (~2 min) is credited', () => {
+  assert.deepEqual(creditableInterval(1000, 1000 + 120000, CR), {
+    start: 1000,
+    end: 1000 + 120000,
+  });
+});
+test('creditableInterval: a span at the threshold is credited; just past it is dropped', () => {
+  assert.ok(creditableInterval(0, 195000, CR)); // == maxVerifiedMs → credited
+  assert.equal(creditableInterval(0, 195001, CR), null); // 1ms past → dropped
+});
+test('creditableInterval: a span well beyond the verified window (real sleep) is discarded', () => {
   assert.equal(creditableInterval(1000, 1000 + 3_600_000, CR), null);
 });
 test('creditableInterval: zero/negative elapsed → null', () => {

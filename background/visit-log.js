@@ -2,6 +2,8 @@
 // Visit log shape: { "reddit.com": ["2026-05-24T...","..."], ... }
 // Day key derived at read time from local wall-clock parts → DST-safe.
 
+import { withLock } from './storage-lock.js';
+
 export function todayKey(d = new Date()) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -49,7 +51,7 @@ export async function todayCount(domain) {
 }
 
 export async function recordVisit(domain, isoTs) {
-  await _withDomainLock(domain, async () => {
+  await withLock('visitLog', async () => {
     const { visitLog = {} } = await browser.storage.local.get('visitLog');
     const arr = visitLog[domain] || [];
     arr.push(isoTs);
@@ -62,34 +64,53 @@ export async function recordVisit(domain, isoTs) {
 // to keep only today (used when the "Keep history" feature is turned off).
 // Empty domains are dropped to keep storage tidy.
 export async function pruneOldDays(days = RETENTION_DAYS) {
-  const { visitLog = {} } = await browser.storage.local.get('visitLog');
-  let changed = false;
-  for (const d of Object.keys(visitLog)) {
-    const before = visitLog[d].length;
-    visitLog[d] = visitLog[d].filter((ts) => {
-      const dt = new Date(ts);
-      return !isNaN(dt.getTime()) && isWithinRetention(todayKey(dt), days);
-    });
-    if (visitLog[d].length !== before) changed = true;
-    if (visitLog[d].length === 0) {
-      delete visitLog[d];
-      changed = true;
+  await withLock('visitLog', async () => {
+    const { visitLog = {} } = await browser.storage.local.get('visitLog');
+    let changed = false;
+    for (const d of Object.keys(visitLog)) {
+      const before = visitLog[d].length;
+      visitLog[d] = visitLog[d].filter((ts) => {
+        const dt = new Date(ts);
+        return !isNaN(dt.getTime()) && isWithinRetention(todayKey(dt), days);
+      });
+      if (visitLog[d].length !== before) changed = true;
+      if (visitLog[d].length === 0) {
+        delete visitLog[d];
+        changed = true;
+      }
     }
-  }
-  if (changed) await browser.storage.local.set({ visitLog });
+    if (changed) await browser.storage.local.set({ visitLog });
+  });
 }
 
-// Per-domain promise chain to serialize read-modify-write on visitLog[domain].
-// Two tabs racing to the same domain at the same instant won't lose updates.
-const _locks = new Map();
-function _withDomainLock(domain, fn) {
-  const prev = _locks.get(domain) || Promise.resolve();
-  const next = prev.then(fn, fn);
-  _locks.set(
-    domain,
-    next.finally(() => {
-      if (_locks.get(domain) === next) _locks.delete(domain);
-    }),
-  );
-  return next;
+// Drop today's visit entries for every domain (prior days kept; emptied domains
+// dropped). The sole writer for the options page's "Clear today's counts" — it
+// routes here via the background so the clear runs under the SAME visitLog lock
+// as recordVisit/pruneOldDays and can't clobber a concurrent write.
+export async function clearTodayVisits() {
+  await withLock('visitLog', async () => {
+    const { visitLog = {} } = await browser.storage.local.get('visitLog');
+    const key = todayKey();
+    let changed = false;
+    for (const d of Object.keys(visitLog)) {
+      const before = visitLog[d].length;
+      visitLog[d] = visitLog[d].filter((ts) => {
+        const dt = new Date(ts);
+        return !isNaN(dt.getTime()) && todayKey(dt) !== key;
+      });
+      if (visitLog[d].length !== before) changed = true;
+      if (visitLog[d].length === 0) {
+        delete visitLog[d];
+        changed = true;
+      }
+    }
+    if (changed) await browser.storage.local.set({ visitLog });
+  });
+}
+
+// Wipe the entire visit log (dashboard "Clear all history"), under the lock.
+export async function clearAllVisits() {
+  await withLock('visitLog', async () => {
+    await browser.storage.local.set({ visitLog: {} });
+  });
 }

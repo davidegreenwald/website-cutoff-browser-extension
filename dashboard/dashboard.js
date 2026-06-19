@@ -48,8 +48,12 @@ const metricBtns = [
 ];
 
 // ── Formatting helpers ───────────────────────────────────────────────
-function fmtDuration(seconds) {
-  const s = Math.max(0, Math.floor(seconds));
+// The SINGLE ms→display rounding site. analytics.js carries milliseconds end to
+// end; we floor to whole seconds here, once, so the card / bar / trend totals
+// all reconcile to the same underlying ms. (popup.js has its own seconds-based
+// fmtDuration — it consumes the background snapshot, which is already in seconds.)
+function fmtMs(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`;
@@ -137,11 +141,7 @@ function renderCards(series) {
 
   statTime.hidden = !settings.trackTime;
   if (settings.trackTime) {
-    setStat(
-      statTime,
-      fmtDuration(t.totalSeconds),
-      `${fmtDuration(t.avgSecondsPerDay)}/day avg`,
-    );
+    setStat(statTime, fmtMs(t.totalMs), `${fmtMs(t.avgMsPerDay)}/day avg`);
   }
 
   // Active days and Busiest day are trivial for a single day (Today =
@@ -184,8 +184,8 @@ function renderTimeChart(summary) {
   const rows = summary
     .map((r) => ({
       label: r.domain,
-      value: r.seconds,
-      text: fmtDuration(r.seconds),
+      value: r.ms,
+      text: fmtMs(r.ms),
     }))
     .sort((a, b) => b.value - a.value); // most-time first
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -224,14 +224,14 @@ function renderTrendChart(overall) {
   const useTime = trendMetric === 'time';
   const data = series.map((d) => ({
     date: fmtDate(d.date),
-    value: useTime ? d.seconds : d.visits,
+    value: useTime ? d.ms : d.visits,
   }));
   const isEmpty = data.every((d) => d.value === 0);
   const who = trendDomain === ALL ? 'all sites' : trendDomain;
   const chart = renderLineChart(data, {
     title: `Daily ${useTime ? 'active time' : 'visits'} — ${who}`,
     valueHeader: useTime ? 'Active time' : 'Visits',
-    format: useTime ? fmtDuration : undefined,
+    format: useTime ? fmtMs : undefined,
   });
   setChart(
     chartTrend,
@@ -323,7 +323,10 @@ document
 
 document.getElementById('clear-history').addEventListener('click', async () => {
   if (!confirm('Delete all stored visits and active time statistics?')) return;
-  await browser.storage.local.set({ visitLog: {}, timeLog: {} });
+  // Route through the background so the wipe runs under the visitLog/timeLog
+  // locks (this page can't serialize against background writes). The
+  // storage.onChanged listener below re-renders once the background clears.
+  await browser.runtime.sendMessage({ type: 'clearAll' });
   flashStatus('History cleared');
 });
 

@@ -44,11 +44,16 @@ async function init() {
     }
   })();
 
-  // Find the tracked-domain entry matching the active tab, if any.
+  // Find the tracked-domain entry matching the active tab, if any. Most-specific
+  // (longest domain) wins, mirroring resolveTrackedDomain, so an overlapping
+  // config (reddit.com + old.reddit.com) attributes the host to the same row the
+  // background would — the popup can't disagree with the counter/blocker.
   const activeSite = activeHost
-    ? snapshot.sites.find(
-        (s) => activeHost === s.domain || activeHost.endsWith('.' + s.domain),
-      )
+    ? (snapshot.sites
+        .filter(
+          (s) => activeHost === s.domain || activeHost.endsWith('.' + s.domain),
+        )
+        .sort((a, b) => b.domain.length - a.domain.length)[0] ?? null)
     : null;
 
   if (activeSite) {

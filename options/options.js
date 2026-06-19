@@ -71,6 +71,15 @@ function normalizeDomain(input) {
   d = d.split('?')[0]; // drop query
   d = d.split('#')[0]; // drop fragment
   d = d.replace(/:\d+$/, ''); // drop port
+  // Punycode-encode Unicode (IDN) hosts so the natural spelling works end to
+  // end: URL.hostname is always ASCII (e.g. münchen.de → xn--mnchen-3ya.de),
+  // which is exactly what resolveTrackedDomain matches against at runtime.
+  // Guarded: an unparseable host falls through to validateDomain's rejection.
+  try {
+    d = new URL('http://' + d).hostname;
+  } catch {
+    /* leave d as-is; validateDomain will reject if it's malformed */
+  }
   return d;
 }
 
@@ -79,7 +88,11 @@ function validateDomain(d) {
   if (d === 'localhost') return 'Local addresses are not supported.';
   if (/^\d+\.\d+\.\d+\.\d+$/.test(d)) return 'IP addresses are not supported.';
   if (d.includes('*')) return 'Wildcards are not supported.';
-  if (!/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(d))
+  // RFC-1123 host: dot-separated labels that each start and end alphanumeric
+  // (hyphens allowed only inside), plus an alphabetic TLD ≥2 chars. Rejects the
+  // empty/hyphen-only labels and consecutive dots the old [a-z0-9.-]* pattern
+  // let through (e.g. "a..com"), which save but can never match a real host.
+  if (!/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d))
     return 'That doesn’t look like a valid domain.';
   return null;
 }
@@ -154,7 +167,14 @@ async function load() {
   renderFeatures();
 }
 
+// Set just before our own settings write so the storage.onChanged listener can
+// tell it apart from an external change and skip the reactive re-render — we
+// already update the UI in place / explicitly after each save, and a full
+// render() would destroy a focused limit input mid-edit. Settings are only ever
+// written by this page, so a settings change always originates here.
+let _selfWrite = false;
 async function save() {
+  _selfWrite = true;
   await browser.storage.local.set({ settings });
   flashStatus('Saved');
 }
@@ -215,7 +235,18 @@ function onLimitInput(domain, input) {
     if (site && site.limit !== v) {
       site.limit = v;
       await save();
-      render(); // updates the "Today" cell's at-limit state
+      // Update only THIS row's count cell in place — the input already holds `v`,
+      // and a full render() would replaceChildren() the focused input out from
+      // under the user mid-edit. Only the "Today" cell's text + at-limit state
+      // depend on the limit.
+      const countCell = input
+        .closest('tr')
+        ?.querySelector('.site-table__cell--count');
+      if (countCell) {
+        const count = todayCount(domain);
+        countCell.textContent = `${count} / ${v}`;
+        countCell.classList.toggle('site-table__cell--at-limit', count >= v);
+      }
     }
   }, 300);
   _limitTimers.set(domain, t);
@@ -230,19 +261,11 @@ async function onRemove(domain) {
 
 clearBtn.addEventListener('click', async () => {
   if (!confirm('Clear today’s visit counts for all sites?')) return;
-  // Drop today's entries; keep nothing else either (older entries are pruned by background).
-  const key = todayKey();
-  const next = {};
-  for (const d of Object.keys(visitLog)) {
-    next[d] = (visitLog[d] || []).filter((ts) => {
-      const dt = new Date(ts);
-      return !isNaN(dt.getTime()) && todayKey(dt) !== key;
-    });
-  }
-  visitLog = next;
-  await browser.storage.local.set({ visitLog });
+  // Route through the background so the clear runs under the same visitLog lock
+  // as recordVisit/prune (a write from this page can't be serialized against
+  // background writes otherwise). Our storage.onChanged listener re-renders.
+  await browser.runtime.sendMessage({ type: 'clearToday' });
   flashStatus('Today cleared');
-  render();
 });
 
 // ── Feature toggles ──────────────────────────────────────────────────
@@ -276,9 +299,18 @@ openDashboardBtn.addEventListener('click', () => {
   });
 });
 
-// Live refresh if storage changes from elsewhere (e.g. background prune).
+// Live refresh if storage changes from elsewhere (e.g. background prune, or the
+// background's clear-today writing visitLog). A settings change can only come
+// from this page, so when we made it ourselves (_selfWrite) we skip the reactive
+// render — the saver already updated the UI in place — to avoid a double render
+// and to keep a focused limit input alive mid-edit.
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
+  if (changes.settings && _selfWrite) {
+    _selfWrite = false;
+    settings = normalizeSettings(changes.settings.newValue);
+    return;
+  }
   if (changes.visitLog) visitLog = changes.visitLog.newValue || {};
   if (changes.settings) settings = normalizeSettings(changes.settings.newValue);
   render();
