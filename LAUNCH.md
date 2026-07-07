@@ -45,6 +45,26 @@ So launch day is: do the manual first submission in each store once, wire up the
 
 ---
 
+## Store listing screenshots (both stores)
+
+Both listings ask for screenshots. Generate them once — the same 1280×800 set
+serves both stores (the UI is one codebase, and CWS + AMO both recommend
+1280×800 / 1.6:1):
+
+```bash
+npm run package:chrome   # build the unpacked Chrome bundle first
+npm run screenshots      # → store-assets/*.png  (5 images, exactly 1280×800)
+```
+
+`scripts/screenshots.mjs` (puppeteer-core, drives your installed Google Chrome)
+loads the extension, seeds curated sample data, and captures the dashboard (×2),
+blocked page, options, and popup. Override the browser with
+`CHROME_PATH=…`. The set is `store-assets/01-dashboard-overview.png` …
+`05-popup.png`; upload all five to each store. `store-assets/` is excluded from
+the shipped package (`web-ext-config.cjs` `ignoreFiles`).
+
+---
+
 ## Step 1 — Firefox: create the first AMO listing
 
 1. **Account + API credentials.** Sign in at <https://addons.mozilla.org/>, then generate credentials at <https://addons.mozilla.org/developers/addon/api/key/> → you get a **JWT issuer** and **JWT secret**. Keep them private.
@@ -84,8 +104,11 @@ Firefox is now ready for automated updates. AMO reviews asynchronously and distr
 3. **Submit by hand** in the dashboard:
    - **Add new item** → upload `chrome.zip`.
    - Fill in listing details, **category: Productivity**, and screenshots.
-   - **Permission justifications.** CWS review prompts for these (the broad
-     `host_permissions` + `webNavigation` trigger it). Ready-to-paste:
+   - **Permission justifications.** CWS requires a justification for **every**
+     declared permission (entered on the **Privacy practices** tab) — all four
+     API permissions plus the host permission, not just the broad ones. The
+     Chrome manifest declares `storage`, `webNavigation`, `alarms`, `idle`, and
+     `<all_urls>`. Ready-to-paste:
      - *`<all_urls>` host permission*: "The user chooses which domains to limit at
        runtime, so the set of sites can't be enumerated in the manifest. The
        extension reads only the URL/hostname of the active navigation to match it
@@ -93,6 +116,17 @@ Firefox is now ready for automated updates. AMO reviews asynchronously and distr
        anywhere — all storage is local (`storage.local`/`storage.session`)."
      - *`webNavigation`*: "Detect when a tab arrives at one of the user's tracked
        domains, to count the visit and redirect once the daily limit is exceeded."
+     - *`storage`*: "Stores all extension data locally on the device: the user's
+       tracked-site list and per-site daily limits, the per-day visit counts and
+       optional active-time totals (rolling 30-day window in `storage.local`), and
+       the per-tab navigation state used to detect re-arrivals (`storage.session`,
+       cleared on restart). Nothing is synced or sent anywhere."
+     - *`alarms`*: "Two local timers, no network use. A daily alarm
+       (`midnight-prune`) resets the per-day visit counts and prunes data past the
+       30-day retention window at local midnight. A 1-minute alarm
+       (`time-heartbeat`), active only while optional active-time tracking is on,
+       checkpoints the current session so an evicted service worker doesn't lose
+       in-progress time."
      - *`idle`*: "Pause optional active-time tracking when the OS reports the user
        is idle or the screen is locked. Analytics only; never blocks a site."
      - *Remote code*: "No. No remote code; plain JS bundled in the package."

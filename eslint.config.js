@@ -53,6 +53,22 @@ export default [
     },
   },
 
+  // Node side: dev scripts (ES modules — screenshot generator + sample data).
+  // These also contain page.evaluate() callbacks that run in the browser, so
+  // browser + webextensions globals (document/window/chrome) are in scope too.
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+        ...globals.webextensions,
+      },
+    },
+  },
+
   // CommonJS config files.
   {
     files: ['web-ext-config.cjs'],

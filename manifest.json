@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Website Cutoff",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Blocks website access to a custom list after hitting a number of visits. Tracks visit counts and time spent as local data.",
   "browser_specific_settings": {
     "gecko": {

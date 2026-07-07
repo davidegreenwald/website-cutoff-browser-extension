@@ -1,6 +1,6 @@
 {
   "name": "website-cutoff",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -16,6 +16,7 @@
     "format:check": "prettier --check .",
     "test": "node --test test/*.test.mjs",
     "package:chrome": "bash scripts/package-chrome.sh",
+    "screenshots": "node scripts/screenshots.mjs",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -39,6 +40,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.0.7",
     "prettier": "^3.8.4",
+    "puppeteer-core": "^25.1.0",
     "stylelint": "^17.13.0",
     "stylelint-config-standard": "^40.0.0"
   }

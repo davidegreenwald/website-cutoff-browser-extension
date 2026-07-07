@@ -1,5 +1,6 @@
 node_modules/
 web-ext-artifacts/
+store-assets/
 package-lock.json
 
 # Markdown is hand-curated (README/CLAUDE.md tables, nested lists) — leave it alone.
